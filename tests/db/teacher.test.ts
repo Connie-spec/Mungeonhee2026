@@ -201,27 +201,26 @@ describe("공개", () => {
     const classId = await as(A, (tx) => data.createClass(tx, "수업"));
     const issues = await as(A, (tx) => data.publishIssues(tx, classId));
     expect(issues.filter((i) => i.code === "not_saved")).toHaveLength(8);
-    expect(issues.at(-1)).toEqual({ code: "no_students", lesson: 0, no: 0 });
+    // 학생을 미리 등록하지 않아도 된다
+    expect(issues.some((i) => (i.code as string) === "no_students")).toBe(false);
     expect(await errorOf(as(A, (tx) => data.publishClass(tx, classId)))).toMatch(/publish_blocked/);
 
     const ready = await readyClass();
-    expect(await as(A, (tx) => data.publishIssues(tx, ready.classId))).toEqual([
-      { code: "no_students", lesson: 0, no: 0 },
-    ]);
-    await as(A, (tx) => data.addStudents(tx, ready.classId, ["10101"]));
     expect(await as(A, (tx) => data.publishIssues(tx, ready.classId))).toEqual([]);
     await as(A, (tx) => data.publishClass(tx, ready.classId));
 
     const cls = await as(A, (tx) => data.getClass(tx, ready.classId));
     expect(cls!.status).toBe("published");
     const s = await asStudent(async (tx) =>
-      (await tx.query<{ s: { questions: Array<{ kind: string }> } }>("select student_enter($1, '10101') as s", [cls!.code]))[0].s);
+      (await tx.query<{ s: { questions: Array<{ kind: string }> } }>("select student_join($1, '10101') as s", [cls!.code]))[0].s);
     // 비어 있는 도전 칸 2개는 학생에게 보이지 않는다
     expect(s.questions).toHaveLength(8);
 
     await as(A, (tx) => data.unpublishClass(tx, ready.classId));
     expect(await errorOf(asStudent((tx) => tx.query("select student_enter($1, '10101')", [cls!.code]))))
       .toMatch(/invalid_login/);
+    expect(await errorOf(asStudent((tx) => tx.query("select student_join($1, '10102')", [cls!.code]))))
+      .toMatch(/invalid_code/);
   });
 
   it("예시 답변이 없는 필수 문항도 알려 준다", async () => {

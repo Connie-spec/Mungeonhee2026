@@ -29,12 +29,13 @@ async function asStudent<T>(fn: (tx: Tx, s: StudentSession) => Promise<T>) {
 export async function enterAction(_prev: Fail | null, form: FormData): Promise<Fail | null> {
   const code = String(form.get("code") ?? "").trim().toUpperCase();
   const key = String(form.get("key") ?? "").trim();
-  if (!code || !key) return { ok: false, code: "missing", message: "수업 코드와 식별값을 모두 입력해 주세요." };
-  if (code.length > 12 || key.length > 40) return { ok: false, code: "invalid_login", message: messageFor("invalid_login") };
+  if (!code || !key) return { ok: false, code: "missing", message: "수업 코드와 학번을 모두 입력해 주세요." };
+  if (code.length > 12) return { ok: false, code: "invalid_code", message: messageFor("invalid_code") };
+  if (key.length > 40) return { ok: false, code: "key_too_long", message: messageFor("key_too_long") };
 
   try {
     const db = await getDatabase();
-    await db.run({ role: "anon" }, (tx) => data.enter(tx, code, key));
+    await db.run({ role: "anon" }, (tx) => data.join(tx, code, key));
   } catch (e) {
     return fail(e);
   }

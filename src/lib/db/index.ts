@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { io } from "next/cache";
-import { appMode } from "../config";
+import { appMode, databaseUrl } from "../config";
 import { createLocalDatabase } from "./local";
+import { MIGRATIONS_DIR } from "./migrate";
 import { createRemoteDatabase } from "./remote";
 import type { Database } from "./types";
 
@@ -15,12 +16,9 @@ export async function getDatabase(): Promise<Database> {
   await io();
   if (!g.__mungeonDb) {
     g.__mungeonDb =
-      appMode() === "supabase"
-        ? Promise.resolve(createRemoteDatabase(process.env.DATABASE_URL!))
-        : createLocalDatabase(
-            join(process.cwd(), "supabase", "migrations"),
-            join(process.cwd(), ".local-data", "pg"),
-          ).then((r) => r.db);
+      appMode() === "server"
+        ? Promise.resolve(createRemoteDatabase(databaseUrl()!, MIGRATIONS_DIR()))
+        : createLocalDatabase(MIGRATIONS_DIR(), join(process.cwd(), ".local-data", "pg")).then((r) => r.db);
   }
   return g.__mungeonDb;
 }

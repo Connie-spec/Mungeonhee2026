@@ -37,6 +37,12 @@ export async function enter(tx: Tx, code: string, key: string) {
   return r.s;
 }
 
+/** 처음 들어올 때: 공개된 수업이면 학번을 자동으로 등록하고 들어간다 */
+export async function join(tx: Tx, code: string, key: string) {
+  const [r] = await tx.query<{ s: StudentState }>("select student_join($1, $2) as s", [code, key]);
+  return r.s;
+}
+
 export async function setCharacter(tx: Tx, code: string, key: string, character: "girl" | "boy") {
   await tx.query("select student_set_character($1, $2, $3)", [code, key, character]);
 }

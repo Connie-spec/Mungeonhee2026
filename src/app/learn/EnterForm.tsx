@@ -30,7 +30,7 @@ export function EnterForm() {
       </div>
       <div>
         <label htmlFor="key" className="mb-1 block text-sm font-medium">
-          내 식별값
+          학번
         </label>
         <input id="key" name="key" autoComplete="off" maxLength={40} placeholder="예: 10301" className={`${input} font-mono`} />
       </div>

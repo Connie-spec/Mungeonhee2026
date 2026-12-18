@@ -1,5 +1,5 @@
 // 데이터베이스 접근의 공통 모양.
-// 연습 모드(PGlite)와 실제 모드(Supabase Postgres)가 같은 SQL과 같은 접근 규칙을 쓴다.
+// 연습 모드(PGlite)와 배포 모드(Vercel에 연결한 Postgres)가 같은 SQL과 같은 접근 규칙을 쓴다.
 
 export interface Tx {
   query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;

@@ -41,7 +41,10 @@ const MESSAGES: Record<string, string> = {
   image_upload_failed: "사진을 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   invalid_range: "번호 범위를 다시 확인해 주세요. (숫자만, 한 번에 200명까지)",
   // 학생 화면
-  invalid_login: "수업 코드나 식별값을 다시 확인해 주세요. 선생님이 수업을 공개했는지도 확인해 보세요.",
+  invalid_login: "수업 코드나 학번을 다시 확인해 주세요. 선생님이 수업을 공개했는지도 확인해 보세요.",
+  invalid_code: "수업 코드를 다시 확인해 주세요. 선생님이 수업을 공개했는지도 확인해 보세요.",
+  missing_key: "학번을 입력해 주세요.",
+  key_too_long: "학번은 40자까지 쓸 수 있습니다.",
   missing_concepts: "개념을 하나 이상 골라 주세요.",
   missing_marks: "사진에서 근거가 보이는 곳을 하나 이상 눌러 표시해 주세요.",
   missing_effect: "효과를 한 문장으로 써 주세요.",
@@ -62,7 +65,7 @@ export function messageFor(code: string): string {
   return text.replace("{n}", n ?? "");
 }
 
-export type PublishIssue = { code: "no_required" | "not_saved" | "no_example" | "no_students"; lesson: number; no: number };
+export type PublishIssue = { code: "no_required" | "not_saved" | "no_example"; lesson: number; no: number };
 
 export function issueText(i: PublishIssue): string {
   switch (i.code) {
@@ -72,7 +75,5 @@ export function issueText(i: PublishIssue): string {
       return `${i.lesson}차시 ${i.no}번: 내용이 저장되지 않았습니다.`;
     case "no_example":
       return `${i.lesson}차시 ${i.no}번: 예시 답변이 없습니다.`;
-    case "no_students":
-      return "등록된 학생이 없습니다.";
   }
 }

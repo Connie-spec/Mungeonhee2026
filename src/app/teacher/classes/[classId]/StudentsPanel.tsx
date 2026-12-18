@@ -34,13 +34,14 @@ export function StudentsPanel({ classId, students }: { classId: string; students
   return (
     <div className="space-y-4">
       <p className="text-sm text-zinc-600">
-        학생은 수업 코드와 여기에 등록한 식별값으로 들어옵니다. 식별값은 비밀번호가 아니므로, 다른 학생의 식별값을 알면 그
-        학생으로 들어갈 수 있습니다.
+        학생은 공개된 수업의 코드와 자기 학번을 쓰면 자동으로 등록되어 들어옵니다. 미리 등록하지 않아도 됩니다. 아래 목록에서
+        들어온 학생을 볼 수 있고, 원하면 미리 등록해 둘 수도 있습니다. 학번은 비밀번호가 아니므로, 다른 학생의 학번을 알면
+        그 학생으로 들어갈 수 있습니다.
       </p>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className={card}>
-          <h2 className="font-semibold">목록 붙여넣기</h2>
+          <h2 className="font-semibold">목록 붙여넣기 (선택)</h2>
           <p className="mt-1 text-sm text-zinc-500">엑셀이나 나이스에서 학번 열을 복사해 붙여넣으세요. 한 줄에 한 명입니다.</p>
           <textarea
             value={pasted}
@@ -59,7 +60,7 @@ export function StudentsPanel({ classId, students }: { classId: string; students
         </section>
 
         <section className={card}>
-          <h2 className="font-semibold">번호 범위로 만들기</h2>
+          <h2 className="font-semibold">번호 범위로 만들기 (선택)</h2>
           <p className="mt-1 text-sm text-zinc-500">시작과 끝 번호를 적으면 사이 번호가 모두 만들어집니다. 결번은 아래 목록에서 지우세요.</p>
           <div className="mt-2 flex items-center gap-2">
             <input value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" placeholder="10301" className={`${input} font-mono`} aria-label="시작 번호" />
@@ -85,7 +86,7 @@ export function StudentsPanel({ classId, students }: { classId: string; students
       )}
 
       <section className={card}>
-        <h2 className="font-semibold">등록된 학생 {students.length}명</h2>
+        <h2 className="font-semibold">들어온 학생 {students.length}명</h2>
         {students.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-500">아직 없습니다.</p>
         ) : (

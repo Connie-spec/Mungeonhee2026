@@ -5,7 +5,7 @@ import { appMode } from "@/lib/config";
 import { Loading } from "@/components/Loading";
 import { btn } from "@/components/ui";
 import { practiceLogin } from "../actions";
-import { GoogleLoginButton } from "./GoogleLoginButton";
+import { PasswordLoginForm } from "./PasswordLoginForm";
 
 export default function LoginPage() {
   return (
@@ -29,11 +29,11 @@ async function LoginContent() {
           <form action={practiceLogin} className="space-y-3">
             <button className={`${btn.primary} w-full`}>연습용 교사로 들어가기</button>
             <p className="text-xs text-zinc-500">
-              지금은 연습 모드입니다. 이 PC 안에만 저장되고, Supabase를 연결하면 구글 로그인으로 바뀝니다.
+              지금은 연습 모드입니다. 이 PC 안에만 저장되고, 배포한 사이트에서는 교사 비밀번호로 들어갑니다.
             </p>
           </form>
         ) : (
-          <GoogleLoginButton />
+          <PasswordLoginForm />
         )}
       </div>
     </div>

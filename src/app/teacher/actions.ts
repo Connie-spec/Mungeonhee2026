@@ -5,13 +5,19 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { PRACTICE_COOKIE, requireTeacher } from "@/lib/auth";
-import { appMode } from "@/lib/config";
+import {
+  PRACTICE_COOKIE,
+  TEACHER_COOKIE,
+  TEACHER_SESSION_DAYS,
+  checkTeacherPassword,
+  requireTeacher,
+  teacherSessionToken,
+} from "@/lib/auth";
+import { appMode, teacherPassword } from "@/lib/config";
 import { getDatabase, type Tx } from "@/lib/db";
 import { dbErrorCode } from "@/lib/db/types";
 import { messageFor, type SlotType } from "@/lib/labels";
 import { imageUrl, saveImage } from "@/lib/storage";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import * as data from "@/lib/teacher/data";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
@@ -51,13 +57,30 @@ export async function practiceLogin() {
   redirect("/teacher");
 }
 
-export async function logout() {
-  if (appMode() === "practice") {
-    (await cookies()).delete(PRACTICE_COOKIE);
-  } else {
-    const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
+export async function passwordLogin(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  if (appMode() !== "server") throw new Error("server_mode_only");
+  if (!teacherPassword()) return { ok: false, message: "아직 교사 비밀번호가 정해지지 않았습니다. Vercel 설정에 TEACHER_PASSWORD를 넣어 주세요." };
+  const input = String(form.get("password") ?? "");
+  if (!checkTeacherPassword(input)) {
+    // 비밀번호를 빠르게 여러 번 넣어 보는 것을 늦춘다
+    await new Promise((r) => setTimeout(r, 800));
+    return { ok: false, message: "비밀번호가 맞지 않습니다." };
   }
+  const store = await cookies();
+  store.set(TEACHER_COOKIE, teacherSessionToken(teacherPassword()!), {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: TEACHER_SESSION_DAYS * 24 * 60 * 60,
+  });
+  redirect("/teacher");
+}
+
+export async function logout() {
+  const store = await cookies();
+  store.delete(PRACTICE_COOKIE);
+  store.delete(TEACHER_COOKIE);
   redirect("/teacher/login");
 }
 

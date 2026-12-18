@@ -34,7 +34,7 @@ export function PublishPanel({
         <section className={card}>
           <h2 className="font-semibold">공개 전 점검</h2>
           {issues.length === 0 ? (
-            <p className="mt-2 text-green-700">✓ 필수 문항과 학생 등록이 모두 준비되었습니다.</p>
+            <p className="mt-2 text-green-700">✓ 필수 문항이 모두 준비되었습니다.</p>
           ) : (
             <ul className="mt-2 list-inside list-disc space-y-1 text-red-700">
               {issues.map((t) => (

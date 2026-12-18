@@ -116,3 +116,46 @@ describe("학생 흐름", () => {
     expect(await errorOf(enter("99999"))).toMatch(/invalid_login/);
   });
 });
+
+describe("학번으로 바로 입장 (미리 등록 없이)", () => {
+  it("공개된 수업이면 처음 쓰는 학번도 자동으로 등록되어 들어가고, 다시 들어와도 한 명이다", async () => {
+    const first = await asStudent((tx) => student.join(tx, code.toLowerCase(), " 20501 "));
+    expect(first.student.key).toBe("20501");
+    const again = await asStudent((tx) => student.join(tx, code, "20501"));
+    expect(again.student.id).toBe(first.student.id);
+    // 이후에는 기억해 둔 코드·학번으로 그대로 이어진다
+    expect((await enter("20501")).student.id).toBe(first.student.id);
+  });
+
+  it("학번이 비었거나 너무 길거나, 수업 코드가 틀리면 들어갈 수 없다", async () => {
+    expect(await errorOf(asStudent((tx) => student.join(tx, code, "   ")))).toMatch(/missing_key/);
+    expect(await errorOf(asStudent((tx) => student.join(tx, code, "1".repeat(41))))).toMatch(/key_too_long/);
+    expect(await errorOf(asStudent((tx) => student.join(tx, "ZZZZZZ", "10101")))).toMatch(/invalid_code/);
+  });
+});
+
+describe("문항 사진 저장", () => {
+  const path = `${A}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.jpg`;
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+  it("교사는 자기 폴더에만 올릴 수 있고, 학생은 읽을 수 있다", async () => {
+    await asTeacher((tx) =>
+      tx.query("insert into question_images (path, content_type, data) values ($1, 'image/jpeg', $2)", [path, bytes]),
+    );
+    const other = `00000000-0000-0000-0000-00000000000b/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.jpg`;
+    expect(
+      await errorOf(asTeacher((tx) =>
+        tx.query("insert into question_images (path, content_type, data) values ($1, 'image/jpeg', $2)", [other, bytes]),
+      )),
+    ).toMatch(/row-level security/);
+    expect(
+      await errorOf(asStudent((tx) =>
+        tx.query("insert into question_images (path, content_type, data) values ($1, 'image/jpeg', $2)", [path, bytes]),
+      )),
+    ).toMatch(/permission denied/);
+    const [row] = await asStudent((tx) =>
+      tx.query<{ data: Uint8Array }>("select data from question_images where path = $1", [path]),
+    );
+    expect(Buffer.from(row.data)).toEqual(bytes);
+  });
+});
