@@ -75,7 +75,7 @@ type EnterResult = {
   questions: Array<{
     kind: string;
     version: { id: string; prompt: string };
-    submission: { effect_text: string } | null;
+    submission: { effect_text: string; self_check: unknown } | null;
     examples: unknown[];
   }>;
 };
@@ -227,15 +227,35 @@ describe("답안 제출", () => {
     expect(row.marks).toEqual([{ x: 0.5, y: 0.4, panel: "after" }]);
   });
 
-  it("같은 문항을 다시 보내면 덮어쓰고 완료 수는 한 번만 센다", async () => {
+  it("같은 문항을 다시 보내면 처음 답이 그대로 남고 완료 수는 한 번만 센다", async () => {
     const { code, questions } = await buildClass(db, TEACHER_A);
     const first = await submit(db, code, "10101", questions[0]);
     const again = await submit(db, code, "10101", questions[0], { text: "고친 설명" });
-    expect(first.required_done).toBe(1);
-    expect(again.required_done).toBe(1);
+    expect(first).toMatchObject({ required_done: 1, already_submitted: false });
+    expect(again).toMatchObject({ required_done: 1, already_submitted: true });
 
     const s = await enter(db, code, "10101");
-    expect(s.questions[0].submission?.effect_text).toBe("고친 설명");
+    expect(s.questions[0].submission?.effect_text).toBe("가운데 인물의 노란 의상이 주변과 달라 시선이 먼저 간다.");
+  });
+
+  it("개념은 1~3개까지 고를 수 있다", async () => {
+    const { code, questions } = await buildClass(db, TEACHER_A);
+    expect(await errorOf(submit(db, code, "10101", questions[0], { concepts: ["color", "line", "unity", "rhythm"] })))
+      .toMatch(/invalid_concepts/);
+    expect(await submit(db, code, "10101", questions[0], { concepts: ["color", "line", "unity"] }))
+      .toMatchObject({ required_done: 1 });
+  });
+
+  it("자기 점검은 제출한 문항에만 저장되고 다시 입장하면 보인다", async () => {
+    const { code, questions } = await buildClass(db, TEACHER_A);
+    const check = (qid: string, v = ["yes", "some", "no"]) =>
+      db.asAnon().then(() => db.rows("select student_self_check($1, '10101', $2, $3, $4, $5)", [code, qid, ...v]));
+    expect(await errorOf(check(questions[0].id))).toMatch(/not_submitted/);
+    await submit(db, code, "10101", questions[0]);
+    expect(await errorOf(check(questions[0].id, ["yes", "maybe", "no"]))).toMatch(/invalid_self_check/);
+    await check(questions[0].id);
+    const s = await enter(db, code, "10101");
+    expect(s.questions[0].submission?.self_check).toEqual({ concept: "yes", marks: "some", effect: "no" });
   });
 
   it("예시 답변은 제출한 문항에서만 보인다", async () => {
@@ -256,7 +276,7 @@ describe("답안 제출", () => {
 
     let p;
     for (const q of required) p = await submit(db, code, "10101", q);
-    expect(p).toEqual({ required_total: 8, required_done: 8, completed: true });
+    expect(p).toMatchObject({ required_total: 8, required_done: 8, completed: true });
 
     await submit(db, code, "10101", challenge[0]);
     const s = await enter(db, code, "10101");

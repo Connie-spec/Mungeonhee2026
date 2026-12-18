@@ -2,6 +2,7 @@
 // 사진 위 근거 위치 표시.
 // 위치는 사진 크기에 대한 비율(0~1)로 다루므로, 화면 크기가 바뀌어도 사진의 같은 곳을 가리킨다.
 import type { MouseEvent } from "react";
+import { PencilCircle, pencilTilt } from "./PencilCircle";
 
 export type Mark = { x: number; y: number };
 
@@ -13,14 +14,18 @@ export function MarkCanvas({
   marks,
   onChange,
   max = 30,
-  tone = "amber",
+  variant = "number",
+  overlay = [],
 }: {
   src: string;
   alt: string;
   marks: Mark[];
   onChange?: (marks: Mark[]) => void;
   max?: number;
-  tone?: "amber" | "sky";
+  /** number: 번호가 적힌 주황 원(교사 예시 편집) / circle: 빨간 펜으로 그린 동그라미(학생) */
+  variant?: "number" | "circle";
+  /** 비교용으로 겹쳐 보여 줄 다른 표시(예: 선생님 예시). 누를 수 없다. */
+  overlay?: Mark[];
 }) {
   const editable = !!onChange;
 
@@ -30,7 +35,12 @@ export function MarkCanvas({
     onChange([...marks, { x: round((e.clientX - r.left) / r.width), y: round((e.clientY - r.top) / r.height) }]);
   }
 
-  const dot = tone === "amber" ? "bg-amber-500 ring-white" : "bg-sky-600 ring-white";
+  const base = "absolute -translate-x-1/2 -translate-y-1/2";
+  const look =
+    variant === "circle"
+      ? // 색연필 동그라미: 밝은 사진 위에서도 보이도록 옅은 흰 그림자를 깐다
+        "flex h-11 w-[72px] items-center justify-center rounded-full bg-transparent"
+      : "flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-sm font-bold text-white shadow ring-2 ring-white";
 
   return (
     <div className="relative select-none overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
@@ -44,25 +54,36 @@ export function MarkCanvas({
       />
       {marks.map((m, i) => {
         const style = { left: `${m.x * 100}%`, top: `${m.y * 100}%` };
-        const cls = `absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-sm font-bold text-white shadow ring-2 ${dot}`;
+        const label = variant === "number" ? i + 1 : <PencilCircle size={72} rotate={pencilTilt(i)} />;
         return editable ? (
           <button
             key={i}
             type="button"
             style={style}
-            className={`${cls} hover:bg-red-500`}
+            className={`${base} ${look} ${variant === "circle" ? "hover:bg-red-600/15" : "hover:bg-red-500"}`}
             aria-label={`표시 ${i + 1} 지우기`}
             title="눌러서 지우기"
             onClick={() => onChange!(marks.filter((_, j) => j !== i))}
           >
-            {i + 1}
+            {label}
           </button>
         ) : (
-          <span key={i} style={style} className={cls} aria-label={`표시 ${i + 1}`}>
-            {i + 1}
+          <span key={i} style={style} className={`${base} ${look} pointer-events-none`} aria-label={`표시 ${i + 1}`}>
+            {label}
           </span>
         );
       })}
+      {/* 예시 표시는 내 표시 위에 그려서, 같은 곳을 짚었을 때 동그라미 안에 보이게 한다 */}
+      {overlay.map((m, i) => (
+        <span
+          key={`o${i}`}
+          style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}
+          className={`${base} pointer-events-none flex h-6 w-6 items-center justify-center rounded-md bg-sky-600 text-xs font-bold text-white shadow ring-2 ring-white`}
+          aria-label={`예시 표시 ${i + 1}`}
+        >
+          예
+        </span>
+      ))}
     </div>
   );
 }

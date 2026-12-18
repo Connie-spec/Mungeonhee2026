@@ -40,6 +40,18 @@ const MESSAGES: Record<string, string> = {
   image_too_large: "사진이 너무 큽니다. 더 작은 사진을 골라 주세요.",
   image_upload_failed: "사진을 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   invalid_range: "번호 범위를 다시 확인해 주세요. (숫자만, 한 번에 200명까지)",
+  // 학생 화면
+  invalid_login: "수업 코드나 식별값을 다시 확인해 주세요. 선생님이 수업을 공개했는지도 확인해 보세요.",
+  missing_concepts: "개념을 하나 이상 골라 주세요.",
+  missing_marks: "사진에서 근거가 보이는 곳을 하나 이상 눌러 표시해 주세요.",
+  missing_effect: "효과를 한 문장으로 써 주세요.",
+  invalid_concepts: "개념은 1~3개까지 고를 수 있습니다.",
+  invalid_marks: "근거 표시를 다시 해 주세요.",
+  effect_too_long: "효과 설명은 300자까지 쓸 수 있습니다.",
+  challenge_locked: "도전 문항은 필수 문항을 모두 마친 뒤에 풀 수 있습니다.",
+  invalid_self_check: "세 항목을 모두 골라 주세요.",
+  not_submitted: "먼저 답을 제출해 주세요.",
+  invalid_character: "캐릭터를 다시 골라 주세요.",
 };
 
 /** 데이터베이스 오류 코드를 한국어 안내로 바꾼다. 'example_missing_marks:2' 같은 번호도 처리한다. */

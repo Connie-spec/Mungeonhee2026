@@ -6,7 +6,7 @@ import type { StudentRow } from "@/lib/teacher/data";
 import { messageFor } from "@/lib/labels";
 import { addStudentsAction, deleteStudentAction } from "../../actions";
 
-const CHARACTER = { girl: "여자 팝콘", boy: "남자 팝콘" } as const;
+const CHARACTER = { girl: "콘(CON)", boy: "팝(POP)" } as const;
 
 export function StudentsPanel({ classId, students }: { classId: string; students: StudentRow[] }) {
   const [pasted, setPasted] = useState("");

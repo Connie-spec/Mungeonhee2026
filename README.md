@@ -9,7 +9,8 @@
   - `..._schema.sql`: 표 7개, 접근 규칙, 학생용 함수(입장·캐릭터·제출), 수업 복제
   - `..._concepts.sql`: 조형 요소 9개, 조형 원리 13개 풀이
   - `..._storage.sql`: 1차시 사진 저장소 (Supabase에서만 실행)
-- 캐릭터 원본 그림: `1.png`(여자 팝콘), `2.png`(남자 팝콘)
+- 시작 음성: `public/sounds/start.wav` (학생이 '들어가기'로 입장에 성공하면 재생)
+- 캐릭터 그림: `public/characters/boy.png`(팝 POP, 원래 2.png, 왼쪽), `public/characters/girl.png`(콘 CON, 원래 1.png, 오른쪽)
 
 ## 명령
 
