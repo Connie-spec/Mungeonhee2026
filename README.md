@@ -1,0 +1,20 @@
+# 일상과 예술에서 만나는 조형 요소와 원리
+
+고등학교 미술 2차시 개인 학습 웹앱입니다. 요구사항은 [PRD.md](PRD.md)에 있습니다.
+
+## 구성
+
+- 웹앱: Next.js (`src/`)
+- 데이터베이스: Supabase (`supabase/migrations/`)
+  - `..._schema.sql`: 표 7개, 접근 규칙, 학생용 함수(입장·캐릭터·제출), 수업 복제
+  - `..._concepts.sql`: 조형 요소 9개, 조형 원리 13개 풀이
+  - `..._storage.sql`: 1차시 사진 저장소 (Supabase에서만 실행)
+- 캐릭터 원본 그림: `1.png`(여자 팝콘), `2.png`(남자 팝콘)
+
+## 명령
+
+```
+npm run dev     # 개발 서버
+npm test        # 데이터베이스 규칙 자동 점검 (Supabase 계정 없이 이 PC에서 실행)
+npm run build   # 배포용 빌드
+```
