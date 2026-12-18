@@ -1,34 +1,16 @@
 // 이 PC 안에서 Postgres(PGlite)를 띄워 Supabase 마이그레이션을 실행하는 점검 도구.
-// Supabase가 원래 갖고 있는 auth 스키마와 anon/authenticated 역할만 흉내 낸다.
+// 웹앱의 연습 모드와 같은 준비 과정(src/lib/db/local.ts)을 쓴다.
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { bootstrap, wrapPglite } from "../../src/lib/db/local";
 
-const MIGRATIONS_DIR = join(__dirname, "..", "..", "supabase", "migrations");
-
-// Storage(사진 저장소) 마이그레이션은 Supabase 전용이라 제외한다.
-const MIGRATIONS = ["20261218000001_schema.sql", "20261218000002_concepts.sql"];
-
-const SUPABASE_STUB = `
-  create role anon nologin;
-  create role authenticated nologin;
-  create schema auth;
-  create table auth.users (id uuid primary key);
-  create function auth.uid() returns uuid language sql stable as $$
-    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-  $$;
-  grant usage on schema public to anon, authenticated;
-  grant usage on schema auth to anon, authenticated;
-`;
+export const MIGRATIONS_DIR = join(__dirname, "..", "..", "supabase", "migrations");
 
 export type Db = Awaited<ReturnType<typeof createDb>>;
 
 export async function createDb() {
   const pg = new PGlite();
-  await pg.exec(SUPABASE_STUB);
-  for (const file of MIGRATIONS) {
-    await pg.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
-  }
+  await bootstrap(pg, MIGRATIONS_DIR);
 
   async function switchTo(role: "super" | "anon" | "authenticated", uid = "") {
     await pg.exec("reset role");
@@ -42,6 +24,8 @@ export async function createDb() {
 
   return {
     pg,
+    /** 웹앱과 같은 방식(트랜잭션 + 역할)으로 실행하는 접근 계층 */
+    app: wrapPglite(pg),
     rows,
     asSuper: () => switchTo("super"),
     asAnon: () => switchTo("anon"),

@@ -1,0 +1,66 @@
+// 화면에 보이는 이름과 안내 문구
+
+export type SlotType = "art" | "daily" | "color" | "layout";
+
+export const SLOT_LABEL: Record<SlotType, string> = {
+  art: "예술 작품편",
+  daily: "일상생활편",
+  color: "의상 색 바꾸기",
+  layout: "인물 배치 바꾸기",
+};
+
+export const LESSON_LABEL: Record<1 | 2, string> = {
+  1: "1차시 · 관찰하고 설명하기",
+  2: "2차시 · 바꾸고 비교하기",
+};
+
+export const SLOT_TYPES_BY_LESSON: Record<1 | 2, SlotType[]> = {
+  1: ["art", "daily"],
+  2: ["color", "layout"],
+};
+
+const MESSAGES: Record<string, string> = {
+  not_signed_in: "로그인이 필요합니다.",
+  class_not_found: "수업을 찾을 수 없습니다.",
+  question_not_found: "문항을 찾을 수 없습니다.",
+  invalid_slot_type: "편 또는 장면 종류를 다시 골라 주세요.",
+  missing_prompt: "질문을 입력해 주세요.",
+  missing_image: "사진을 올려 주세요.",
+  invalid_image_path: "사진을 다시 올려 주세요.",
+  invalid_examples: "예시 답변은 10개까지 넣을 수 있습니다.",
+  example_missing_concepts: "예시 답변 {n}: 개념을 하나 이상 골라 주세요.",
+  example_invalid_concepts: "예시 답변 {n}: 이 차시에서 고를 수 없는 개념이 있습니다.",
+  example_missing_explanation: "예시 답변 {n}: 효과 설명을 입력해 주세요.",
+  example_missing_marks: "예시 답변 {n}: 사진에서 근거 위치를 하나 이상 표시해 주세요.",
+  example_invalid_marks: "예시 답변 {n}: 근거 위치를 다시 표시해 주세요.",
+  has_submissions: "이미 학생이 제출한 문항은 지울 수 없습니다.",
+  student_key_too_long: "학생 식별값은 40자까지 쓸 수 있습니다.",
+  publish_blocked: "공개 전 점검에서 빠진 것이 있습니다.",
+  invalid_image_type: "JPG, PNG, WEBP 사진만 올릴 수 있습니다.",
+  image_too_large: "사진이 너무 큽니다. 더 작은 사진을 골라 주세요.",
+  image_upload_failed: "사진을 올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  invalid_range: "번호 범위를 다시 확인해 주세요. (숫자만, 한 번에 200명까지)",
+};
+
+/** 데이터베이스 오류 코드를 한국어 안내로 바꾼다. 'example_missing_marks:2' 같은 번호도 처리한다. */
+export function messageFor(code: string): string {
+  const [key, n] = code.split(":");
+  const text = MESSAGES[key];
+  if (!text) return "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+  return text.replace("{n}", n ?? "");
+}
+
+export type PublishIssue = { code: "no_required" | "not_saved" | "no_example" | "no_students"; lesson: number; no: number };
+
+export function issueText(i: PublishIssue): string {
+  switch (i.code) {
+    case "no_required":
+      return "필수 문항이 하나도 없습니다.";
+    case "not_saved":
+      return `${i.lesson}차시 ${i.no}번: 내용이 저장되지 않았습니다.`;
+    case "no_example":
+      return `${i.lesson}차시 ${i.no}번: 예시 답변이 없습니다.`;
+    case "no_students":
+      return "등록된 학생이 없습니다.";
+  }
+}

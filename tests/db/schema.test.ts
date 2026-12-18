@@ -29,8 +29,8 @@ async function buildClass(db: Db, owner: string, { publish = true } = {}) {
   const questions: Q[] = [];
   for (const [i, s] of specs.entries()) {
     const [q] = await db.rows<{ id: string }>(
-      "insert into questions (class_id, lesson, kind, sort_order) values ($1, $2, $3, $4) returning id",
-      [cls.id, s.lesson, s.kind, i],
+      "insert into questions (class_id, lesson, kind, slot_type, sort_order) values ($1, $2, $3, $4, $5) returning id",
+      [cls.id, s.lesson, s.kind, (s.content.category as string) ?? (s.content.stage_scene as { type: string }).type, i],
     );
     const c = s.content as { category?: string; image_path?: string; stage_scene?: object };
     const [v] = await db.rows<{ id: string }>(
@@ -128,7 +128,7 @@ describe("교사 접근 규칙", () => {
   it("다른 교사의 수업에 문항이나 학생을 넣을 수 없다", async () => {
     const { classId } = await buildClass(db, TEACHER_A);
     await db.asTeacher(TEACHER_B);
-    expect(await errorOf(db.rows("insert into questions (class_id, lesson, kind) values ($1, 1, 'required')", [classId])))
+    expect(await errorOf(db.rows("insert into questions (class_id, lesson, kind, slot_type) values ($1, 1, 'required', 'art')", [classId])))
       .toMatch(/row-level security/);
     expect(await errorOf(db.rows("insert into students (class_id, student_key) values ($1, 'x')", [classId])))
       .toMatch(/row-level security/);

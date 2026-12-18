@@ -1,9 +1,16 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // 연습 모드 데이터베이스(PGlite)는 번들에 넣지 않고 그대로 불러온다
+  serverExternalPackages: ["@electric-sql/pglite"],
+  experimental: {
+    serverActions: {
+      // 사진은 브라우저에서 줄인 뒤 올리지만, 여유를 둔다
+      bodySizeLimit: "5mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

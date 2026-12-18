@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 연습 모드 데이터 (이 PC 전용)
+/.local-data/
+!.env.example

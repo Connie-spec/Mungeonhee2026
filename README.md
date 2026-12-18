@@ -18,3 +18,8 @@ npm run dev     # 개발 서버
 npm test        # 데이터베이스 규칙 자동 점검 (Supabase 계정 없이 이 PC에서 실행)
 npm run build   # 배포용 빌드
 ```
+
+## 실행 모드
+
+- **연습 모드** (기본): Supabase 연결 값이 없으면 이 PC 안의 연습용 데이터베이스(`.local-data/`)와 연습용 교사 계정으로 돌아갑니다.
+- **실제 모드**: `.env.local`에 Supabase 연결 값을 넣으면 구글 로그인과 Supabase를 씁니다. 설정 순서는 [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)에 있습니다.
