@@ -9,6 +9,8 @@
   - `..._schema.sql`: 표 7개, 접근 규칙, 학생용 함수(입장·캐릭터·제출), 수업 복제
   - `..._concepts.sql`: 조형 요소 9개, 조형 원리 13개 풀이
   - `..._storage.sql`: 1차시 사진 저장소 (Supabase에서만 실행)
+- 로고: `assets/logo-source.webp`(원본) → `src/app/favicon.ico`, `icon.png`, `apple-icon.png`
+- 링크 미리보기(오픈그래프): `src/app/opengraph-image.png` (1200×630). 배포 후 `.env.local`의 `NEXT_PUBLIC_SITE_URL`에 사이트 주소를 넣습니다.
 - 시작 음성: `public/sounds/start.wav` (학생이 '들어가기'로 입장에 성공하면 재생)
 - 캐릭터 그림: `public/characters/boy.png`(팝 POP, 원래 2.png, 왼쪽), `public/characters/girl.png`(콘 CON, 원래 1.png, 오른쪽)
 
