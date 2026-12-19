@@ -35,7 +35,8 @@ async function Content({ params }: Props) {
   const round = state.round;
   const item = round?.items.find((i) => i.question_id === questionId);
   if (!round || !item || !item.question) redirect("/learn");
-  if (!state.student.character) redirect("/learn");
+  // 캐릭터는 처음 화면에서 고르게 한다. 여기서 되돌려 보내면, 캐릭터를 고르기 전에 미리 불러 둔
+  // "처음 화면으로" 응답이 남아 '학습 시작'을 눌러도 문항이 열리지 않는다.
   const q = item.question;
 
   const db = await getDatabase();
