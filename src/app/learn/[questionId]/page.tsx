@@ -1,15 +1,16 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { getDatabase } from "@/lib/db";
-import { SLOT_LABEL } from "@/lib/labels";
+import { questionLabel } from "@/lib/labels";
 import { imageUrl } from "@/lib/storage";
-import { nextRequired } from "@/lib/student/data";
+import { nextItem } from "@/lib/student/data";
 import { loadStudent } from "@/lib/student/session";
 import { listConcepts } from "@/lib/teacher/data";
 import { Loading } from "@/components/Loading";
 import { StudentHeader } from "@/components/StudentHeader";
 import { AnswerForm } from "./AnswerForm";
+import { ColorAnswerForm } from "./ColorAnswerForm";
 import { Review } from "./Review";
 
 type Props = { params: Promise<{ questionId: string }> };
@@ -28,20 +29,19 @@ async function Content({ params }: Props) {
   const { state } = loaded;
   const { questionId } = await params;
 
-  const index = state.questions.findIndex((q) => q.id === questionId);
-  if (index < 0) notFound();
-  const q = state.questions[index];
-  if (q.kind === "challenge" && !state.progress.completed) redirect("/learn");
+  // 지금(또는 마지막) 판에 든 문항만 연다
+  const round = state.round;
+  const item = round?.items.find((i) => i.question_id === questionId);
+  if (!round || !item || !item.question) redirect("/learn");
   if (!state.student.character) redirect("/learn");
+  const q = item.question;
 
   const db = await getDatabase();
   const concepts = await db.run({ role: "anon" }, listConcepts);
 
-  const group = state.questions.filter((x) => x.kind === q.kind);
-  const no = group.indexOf(q) + 1;
-  const title = `${q.kind === "challenge" ? "도전 " : ""}${no}번 · ${q.lesson}차시 · ${SLOT_LABEL[q.slot_type]}`;
-  const next = nextRequired(state, q.id);
-  const nextHref = next ? `/learn/${next.id}` : "/learn";
+  const next = nextItem(state, questionId);
+  const title = `${item.position}번 · ${questionLabel(q)}`;
+  const original = q.scene?.colors ?? [];
 
   return (
     <>
@@ -53,29 +53,37 @@ async function Content({ params }: Props) {
           </Link>
           <span className="text-sm font-medium text-amber-700">{title}</span>
         </div>
-        <h1 className="text-lg font-semibold leading-relaxed">{q.version.prompt}</h1>
+        <h1 className="text-lg font-semibold leading-relaxed">{q.prompt}</h1>
 
-        {q.lesson === 2 ? (
-          <section className="rounded-2xl bg-zinc-50 p-6 text-center text-zinc-600">
-            <p className="font-medium">2차시 무대는 준비 중입니다.</p>
-            <p className="mt-1 text-sm">선생님 안내를 기다려 주세요.</p>
-          </section>
-        ) : q.submission ? (
+        {item.answer ? (
           <Review
-            questionId={q.id}
-            imageUrl={imageUrl(q.version.image_path)!}
+            roundId={round.id}
+            questionId={questionId}
+            visual={
+              q.type === "color"
+                ? { kind: "color", original, final: item.answer.stage_state?.final ?? original }
+                : { kind: "photo", url: imageUrl(q.image_path)! }
+            }
             concepts={concepts}
-            submission={q.submission}
-            examples={q.examples}
-            nextHref={nextHref}
-            nextLabel={next ? "다음 문항" : "처음 화면으로"}
+            submission={item.answer}
+            examples={item.examples}
+            nextHref={next ? `/learn/${next.question_id}` : "/learn"}
+            nextLabel={next ? "다음 문항" : round.finished ? "완주 화면으로" : "처음 화면으로"}
+          />
+        ) : q.type === "color" ? (
+          <ColorAnswerForm
+            draftKey={`draft:${state.student.id}:${round.id}:${questionId}`}
+            roundId={round.id}
+            questionId={questionId}
+            original={original}
+            concepts={concepts}
           />
         ) : (
           <AnswerForm
-            draftKey={`draft:${state.student.id}:${q.id}`}
-            questionId={q.id}
-            versionId={q.version.id}
-            imageUrl={imageUrl(q.version.image_path)!}
+            draftKey={`draft:${state.student.id}:${round.id}:${questionId}`}
+            roundId={round.id}
+            questionId={questionId}
+            imageUrl={imageUrl(q.image_path)!}
             concepts={concepts}
           />
         )}

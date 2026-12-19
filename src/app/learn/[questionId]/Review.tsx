@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { MarkCanvas } from "@/components/MarkCanvas";
+import { AnswerVisual, type Visual } from "@/components/AnswerVisual";
 import { PencilCircle } from "@/components/PencilCircle";
 import { btn } from "@/components/ui";
-import type { SelfCheck, SelfCheckValue, StudentQuestion } from "@/lib/student/data";
+import type { RoundItem, SelfCheck, SelfCheckValue } from "@/lib/student/data";
 import type { Concept } from "@/lib/teacher/data";
 import { selfCheckAction } from "../actions";
 
@@ -20,19 +20,21 @@ const CHOICES: Array<{ v: SelfCheckValue; label: string }> = [
 ];
 
 export function Review({
+  roundId,
   questionId,
-  imageUrl,
+  visual,
   concepts,
   submission,
   examples,
   nextHref,
   nextLabel,
 }: {
+  roundId: string;
   questionId: string;
-  imageUrl: string;
+  visual: Visual;
   concepts: Concept[];
-  submission: NonNullable<StudentQuestion["submission"]>;
-  examples: StudentQuestion["examples"];
+  submission: NonNullable<RoundItem["answer"]>;
+  examples: RoundItem["examples"];
   nextHref: string;
   nextLabel: string;
 }) {
@@ -49,7 +51,7 @@ export function Review({
     setError("");
     start(async () => {
       try {
-        const r = await selfCheckAction(questionId, check as SelfCheck);
+        const r = await selfCheckAction(roundId, questionId, check as SelfCheck);
         if (r.ok) setSaved(true);
         else setError(r.message);
       } catch {
@@ -70,9 +72,9 @@ export function Review({
             <PencilCircle size={24} />
             내 표시
           </span>
-          {ex && <Legend className="rounded-md bg-sky-600" label="예시 표시" />}
+          {ex && ex.marks.length > 0 && <Legend className="rounded-md bg-sky-600" label="예시 표시" />}
         </div>
-        <MarkCanvas src={imageUrl} alt="내 표시와 예시 표시" variant="circle" marks={submission.marks} overlay={ex?.marks ?? []} />
+        <AnswerVisual visual={visual} marks={submission.marks} overlay={ex?.marks ?? []} />
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">

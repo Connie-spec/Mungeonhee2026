@@ -15,24 +15,24 @@ export function EnterForm() {
   return (
     <form action={action} onSubmit={primeStartSound} className="mt-6 space-y-3">
       <div>
-        <label htmlFor="code" className="mb-1 block text-sm font-medium">
-          수업 코드
+        <label htmlFor="no" className="mb-1 block text-sm font-medium">
+          학번
         </label>
         <input
-          id="code"
-          name="code"
+          id="no"
+          name="no"
           autoComplete="off"
-          autoCapitalize="characters"
-          maxLength={12}
-          placeholder="선생님이 알려 준 6자리"
-          className={`${input} font-mono uppercase tracking-widest`}
+          inputMode="numeric"
+          maxLength={20}
+          placeholder="예: 10301"
+          className={`${input} font-mono`}
         />
       </div>
       <div>
-        <label htmlFor="key" className="mb-1 block text-sm font-medium">
-          학번
+        <label htmlFor="name" className="mb-1 block text-sm font-medium">
+          이름
         </label>
-        <input id="key" name="key" autoComplete="off" maxLength={40} placeholder="예: 10301" className={`${input} font-mono`} />
+        <input id="name" name="name" autoComplete="off" maxLength={20} placeholder="예: 김민지" className={input} />
       </div>
       {state && !state.ok && (
         <p role="alert" className="text-sm text-red-600">
@@ -42,6 +42,7 @@ export function EnterForm() {
       <button className={`${btn.primary} w-full py-3`} disabled={pending}>
         {pending ? "들어가는 중…" : "들어가기"}
       </button>
+      <p className="text-center text-xs text-zinc-500">다음에 같은 학번과 이름으로 들어오면 기록이 이어집니다.</p>
     </form>
   );
 }

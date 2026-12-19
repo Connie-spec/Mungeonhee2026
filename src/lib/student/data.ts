@@ -1,72 +1,90 @@
 // 학생 화면이 쓰는 읽기·쓰기. 학생은 로그인 계정이 없으므로 anon 권한으로
-// 수업 코드 + 식별값을 받는 student_* 함수만 부른다.
+// 학번 + 이름을 받는 student_* 함수만 부른다.
 import type { Tx } from "../db/types";
-import type { SlotType } from "../labels";
 
-export type Mark = { x: number; y: number; panel?: "before" | "after" };
+export type Mark = { x: number; y: number };
 export type SelfCheckValue = "yes" | "some" | "no";
 export type SelfCheck = { concept: SelfCheckValue; marks: SelfCheckValue; effect: SelfCheckValue };
 
-export type Progress = { required_total: number; required_done: number; completed: boolean };
+export type QuestionView = {
+  type: "photo" | "color";
+  category: "art" | "daily" | null;
+  prompt: string;
+  image_path: string | null;
+  scene: { colors: string[] } | null;
+};
 
-export type StudentQuestion = {
-  id: string;
-  lesson: 1 | 2;
-  kind: "required" | "challenge";
-  slot_type: SlotType;
-  version: { id: string; prompt: string; image_path: string | null; category: string | null; stage_scene: unknown };
-  submission: {
+export type StageState = { final: string[]; candidates: string[][] };
+
+export type Example = { concept_ids: string[]; marks: Mark[]; explanation: string };
+
+export type RoundItem = {
+  question_id: string;
+  position: number;
+  /** 문항이 지워졌으면 null */
+  question: QuestionView | null;
+  answer: {
     concept_ids: string[];
     marks: Mark[];
-    stage_state: unknown;
+    stage_state: StageState | null;
     effect_text: string;
     self_check: SelfCheck | null;
   } | null;
-  examples: Array<{ concept_ids: string[]; marks: Mark[]; explanation: string }>;
+  examples: Example[];
 };
 
 export type StudentState = {
-  class: { id: string; title: string };
-  student: { id: string; key: string; character: "girl" | "boy" | null };
-  progress: Progress;
-  questions: StudentQuestion[];
+  student: { id: string; no: string; name: string; character: "girl" | "boy" | null };
+  bank_size: number;
+  answered_total: number;
+  rounds_finished: number;
+  round: { id: string; finished: boolean; items: RoundItem[] } | null;
 };
 
-export async function enter(tx: Tx, code: string, key: string) {
-  const [r] = await tx.query<{ s: StudentState }>("select student_enter($1, $2) as s", [code, key]);
+export const ROUND_SIZE = 10;
+
+/** 들어오기: 처음 쓰는 학번 + 이름이면 새로 등록한다 */
+export async function enter(tx: Tx, no: string, name: string) {
+  const [r] = await tx.query<{ s: StudentState }>("select student_enter($1, $2) as s", [no, name]);
   return r.s;
 }
 
-/** 처음 들어올 때: 공개된 수업이면 학번을 자동으로 등록하고 들어간다 */
-export async function join(tx: Tx, code: string, key: string) {
-  const [r] = await tx.query<{ s: StudentState }>("select student_join($1, $2) as s", [code, key]);
+/** 기억해 둔 학번 + 이름으로 다시 불러오기 (등록하지 않음) */
+export async function load(tx: Tx, no: string, name: string) {
+  const [r] = await tx.query<{ s: StudentState }>("select student_state($1, $2) as s", [no, name]);
   return r.s;
 }
 
-export async function setCharacter(tx: Tx, code: string, key: string, character: "girl" | "boy") {
-  await tx.query("select student_set_character($1, $2, $3)", [code, key, character]);
+export async function setCharacter(tx: Tx, no: string, name: string, character: "girl" | "boy") {
+  await tx.query("select student_set_character($1, $2, $3)", [no, name, character]);
+}
+
+/** 새 판(무작위 10문항). 끝나지 않은 판이 있으면 그 판을 그대로 돌려준다 */
+export async function startRound(tx: Tx, no: string, name: string) {
+  const [r] = await tx.query<{ s: StudentState }>("select student_start_round($1, $2) as s", [no, name]);
+  return r.s;
 }
 
 export async function submit(
   tx: Tx,
-  code: string,
-  key: string,
+  no: string,
+  name: string,
   input: {
+    roundId: string;
     questionId: string;
-    versionId: string;
     conceptIds: string[];
     marks: Mark[];
-    stageState: unknown;
+    stageState: StageState | null;
     effectText: string;
   },
 ) {
-  const [r] = await tx.query<{ p: Progress & { already_submitted: boolean } }>(
+  const [r] = await tx.query<{ p: { already_submitted: boolean; finished: boolean } }>(
     "select student_submit($1, $2, $3, $4, $5::text[], $6::jsonb, $7::jsonb, $8) as p",
     [
-      code,
-      key,
+      no,
+      name,
+      input.roundId,
       input.questionId,
-      input.versionId,
       input.conceptIds,
       JSON.stringify(input.marks),
       input.stageState == null ? null : JSON.stringify(input.stageState),
@@ -76,11 +94,25 @@ export async function submit(
   return r.p;
 }
 
-export async function selfCheck(tx: Tx, code: string, key: string, questionId: string, v: SelfCheck) {
-  await tx.query("select student_self_check($1, $2, $3, $4, $5, $6)", [code, key, questionId, v.concept, v.marks, v.effect]);
+export async function selfCheck(tx: Tx, no: string, name: string, roundId: string, questionId: string, v: SelfCheck) {
+  await tx.query("select student_self_check($1, $2, $3, $4, $5, $6, $7)", [
+    no,
+    name,
+    roundId,
+    questionId,
+    v.concept,
+    v.marks,
+    v.effect,
+  ]);
 }
 
-/** 다음에 풀 문항: 아직 내지 않은 첫 필수 문항. 모두 냈으면 null */
-export function nextRequired(state: StudentState, exceptId?: string) {
-  return state.questions.find((q) => q.kind === "required" && !q.submission && q.id !== exceptId) ?? null;
+/** 지금 판에서 아직 답하지 않은 첫 문항. 없으면 null */
+export function nextItem(state: StudentState, exceptId?: string) {
+  if (!state.round || state.round.finished) return null;
+  return state.round.items.find((i) => !i.answer && i.question && i.question_id !== exceptId) ?? null;
+}
+
+export function roundProgress(state: StudentState) {
+  const items = state.round?.items ?? [];
+  return { done: items.filter((i) => i.answer).length, total: items.length };
 }

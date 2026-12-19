@@ -5,6 +5,7 @@ import { MarkCanvas, type Mark } from "@/components/MarkCanvas";
 import { btn, input } from "@/components/ui";
 import type { Concept } from "@/lib/teacher/data";
 import { submitAction } from "../actions";
+import { Step } from "./Step";
 import { StudentConceptPicker } from "./StudentConceptPicker";
 
 type Draft = { conceptIds: string[]; marks: Mark[]; effectText: string };
@@ -27,14 +28,14 @@ const FIELD_OF: Record<string, Field> = {
 
 export function AnswerForm({
   draftKey,
+  roundId,
   questionId,
-  versionId,
   imageUrl,
   concepts,
 }: {
   draftKey: string;
+  roundId: string;
   questionId: string;
-  versionId: string;
   imageUrl: string;
   concepts: Concept[];
 }) {
@@ -86,10 +87,11 @@ export function AnswerForm({
 
     start(async () => {
       try {
-        const r = await submitAction({ questionId, versionId, ...draft });
+        const r = await submitAction({ roundId, questionId, ...draft, stageState: null });
         if (r.ok) {
           localStorage.removeItem(draftKey);
           router.refresh();
+          window.scrollTo({ top: 0 });
           return;
         }
         const field = FIELD_OF[r.code];
@@ -135,35 +137,5 @@ export function AnswerForm({
         </button>
       </div>
     </div>
-  );
-}
-
-function Step({
-  no,
-  title,
-  hint,
-  error,
-  children,
-}: {
-  no: number;
-  title: string;
-  hint?: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={`rounded-2xl bg-white p-4 shadow-sm ${error ? "ring-2 ring-red-400" : ""}`}>
-      <h2 className="flex items-start gap-2 font-semibold">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500 text-sm text-white">{no}</span>
-        <span>{title}</span>
-      </h2>
-      {hint && <p className="ml-8 mt-0.5 text-sm text-zinc-500">{hint}</p>}
-      <div className="mt-3">{children}</div>
-      {error && (
-        <p role="alert" className="mt-2 text-sm font-medium text-red-600">
-          ⚠ {error}
-        </p>
-      )}
-    </section>
   );
 }

@@ -1,9 +1,8 @@
 // 교사 화면이 쓰는 읽기·쓰기. 모두 교사 권한의 트랜잭션(tx) 안에서 실행되어 접근 규칙을 따른다.
 import type { Tx } from "../db/types";
-import type { PublishIssue, SlotType } from "../labels";
+import type { Example, Mark, QuestionView, SelfCheck, StageState } from "../student/data";
 
-export type Mark = { x: number; y: number; panel?: "before" | "after" };
-export type Example = { concept_ids: string[]; marks: Mark[]; explanation: string };
+export type { Example, Mark };
 
 export type Concept = {
   id: string;
@@ -13,167 +12,139 @@ export type Concept = {
   example: string;
 };
 
-export type ClassSummary = {
-  id: string;
-  title: string;
-  code: string;
-  status: "draft" | "published";
-  required_total: number;
-  required_saved: number;
-  student_count: number;
-};
+export type QuestionType = "photo" | "color";
+export type Category = "art" | "daily";
 
-export type Slot = {
+export type BankQuestion = {
   id: string;
-  class_id: string;
-  lesson: 1 | 2;
-  kind: "required" | "challenge";
-  slot_type: SlotType;
   no: number;
-  prompt: string | null;
+  type: QuestionType;
+  category: Category | null;
+  prompt: string;
   image_path: string | null;
-  example_count: number;
-  submission_count: number;
+  scene: { colors: string[] } | null;
+  examples: Example[];
+  ready: boolean;
+  hidden: boolean;
+  answer_count: number;
 };
-
-export type SlotDetail = Slot & { examples: Example[] };
 
 export type StudentRow = {
   id: string;
-  student_key: string;
+  student_no: string;
+  name: string;
   character: "girl" | "boy" | null;
-  submitted: number;
+  answer_count: number;
+  rounds_finished: number;
+  last_at: string | null;
 };
+
+export type AnswerRow = {
+  id: string;
+  round_id: string;
+  round_started: string;
+  question_id: string;
+  question_no: number | null;
+  snapshot: QuestionView & { examples: Example[] };
+  concept_ids: string[];
+  marks: Mark[];
+  stage_state: StageState | null;
+  effect_text: string;
+  self_check: SelfCheck | null;
+  created_at: string;
+};
+
+/** 의상 색 문항의 처음 색 (인물 5명 모두 파랑) */
+export const DEFAULT_SCENE = { colors: ["#2563eb", "#2563eb", "#2563eb", "#2563eb", "#2563eb"] };
 
 export async function listConcepts(tx: Tx) {
   return tx.query<Concept>("select id, kind, name, description, example from concepts order by sort_order");
 }
 
-export async function listClasses(tx: Tx) {
-  return tx.query<ClassSummary>(`
-    select c.id, c.title, c.code, c.status,
-      (select count(*)::int from questions q where q.class_id = c.id and q.kind = 'required') as required_total,
-      (select count(*)::int from questions q where q.class_id = c.id and q.kind = 'required'
-         and q.current_version_id is not null) as required_saved,
-      (select count(*)::int from students s where s.class_id = c.id) as student_count
-    from classes c
-    order by c.created_at desc`);
+const QUESTION_SELECT = `
+  select q.id, q.no, q.type, q.category, q.prompt, q.image_path, q.scene, q.examples, q.ready, q.hidden,
+    (select count(*)::int from answers a where a.question_id = q.id) as answer_count
+  from bank_questions q`;
+
+export async function listBank(tx: Tx) {
+  return tx.query<BankQuestion>(`${QUESTION_SELECT} order by q.no`);
 }
 
-export async function getClass(tx: Tx, classId: string) {
-  const rows = await tx.query<ClassSummary>(
-    `select c.id, c.title, c.code, c.status,
-       (select count(*)::int from questions q where q.class_id = c.id and q.kind = 'required') as required_total,
-       (select count(*)::int from questions q where q.class_id = c.id and q.kind = 'required'
-          and q.current_version_id is not null) as required_saved,
-       (select count(*)::int from students s where s.class_id = c.id) as student_count
-     from classes c where c.id = $1`,
-    [classId],
-  );
-  return rows[0] ?? null;
+export async function getQuestion(tx: Tx, id: string) {
+  const [q] = await tx.query<BankQuestion>(`${QUESTION_SELECT} where q.id = $1`, [id]);
+  return q ?? null;
 }
 
-const SLOT_SELECT = `
-  select q.id, q.class_id, q.lesson, q.kind, q.slot_type,
-    row_number() over (partition by q.class_id, q.kind, q.lesson order by q.sort_order, q.created_at)::int as no,
-    v.prompt, v.image_path,
-    (select count(*)::int from example_answers e where e.question_version_id = v.id) as example_count,
-    (select count(*)::int from submissions s where s.question_id = q.id) as submission_count
-  from questions q
-  left join question_versions v on v.id = q.current_version_id`;
-
-export async function listSlots(tx: Tx, classId: string) {
-  return tx.query<Slot>(
-    `${SLOT_SELECT} where q.class_id = $1
-     order by (q.kind = 'challenge'), q.lesson, q.sort_order, q.created_at`,
-    [classId],
-  );
-}
-
-export async function getSlot(tx: Tx, questionId: string): Promise<SlotDetail | null> {
-  const [slot] = await tx.query<Slot>(
-    `select * from (${SLOT_SELECT}
-       where q.class_id = (select class_id from questions where id = $1)) x
-     where x.id = $1`,
-    [questionId],
-  );
-  if (!slot) return null;
-  const examples = await tx.query<Example>(
-    `select e.concept_ids, e.marks, e.explanation
-     from example_answers e join questions q on q.current_version_id = e.question_version_id
-     where q.id = $1 order by e.sort_order`,
-    [questionId],
-  );
-  return { ...slot, examples };
-}
-
-export async function createClass(tx: Tx, title: string) {
-  const [r] = await tx.query<{ id: string }>("select create_class($1) as id", [title]);
-  return r.id;
-}
-
-export async function addSlot(tx: Tx, classId: string, lesson: 1 | 2, kind: Slot["kind"], slotType: SlotType) {
+/** 새 문항(작성 중). 사진 문항은 사진을 함께 넣을 수 있다 */
+export async function createQuestion(tx: Tx, type: QuestionType, imagePath: string | null = null) {
   const [r] = await tx.query<{ id: string }>(
-    `insert into questions (class_id, lesson, kind, slot_type, sort_order)
-     values ($1, $2, $3, $4,
-       coalesce((select max(sort_order) + 1 from questions where class_id = $1 and lesson = $2 and kind = $3), 1))
-     returning id`,
-    [classId, lesson, kind, slotType],
+    `insert into bank_questions (type, category, image_path, scene)
+     values ($1, $2, $3, $4::jsonb) returning id`,
+    [
+      type,
+      type === "photo" ? "art" : null,
+      type === "photo" ? imagePath : null,
+      type === "color" ? JSON.stringify(DEFAULT_SCENE) : null,
+    ],
   );
   return r.id;
-}
-
-export async function deleteSlot(tx: Tx, questionId: string) {
-  await tx.query("delete from questions where id = $1", [questionId]);
-}
-
-export async function moveSlot(tx: Tx, questionId: string, direction: -1 | 1) {
-  await tx.query("select move_question($1, $2)", [questionId, direction]);
 }
 
 export async function saveQuestion(
   tx: Tx,
-  questionId: string,
-  input: { slotType: SlotType; prompt: string; imagePath: string | null; examples: Example[] },
+  id: string,
+  input: { category: Category | null; prompt: string; imagePath: string | null; scene: { colors: string[] } | null; examples: Example[] },
 ) {
-  const [r] = await tx.query<{ id: string }>("select save_question($1, $2, $3, $4, $5::jsonb) as id", [
-    questionId,
-    input.slotType,
+  await tx.query("select save_bank_question($1, $2, $3, $4, $5::jsonb, $6::jsonb)", [
+    id,
+    input.category,
     input.prompt,
     input.imagePath,
+    input.scene ? JSON.stringify(input.scene) : null,
     JSON.stringify(input.examples),
   ]);
-  return r.id;
 }
 
-export async function listStudents(tx: Tx, classId: string) {
-  return tx.query<StudentRow>(
-    `select s.id, s.student_key, s.character,
-       (select count(*)::int from submissions x where x.student_id = s.id) as submitted
-     from students s where s.class_id = $1
-     order by length(s.student_key), s.student_key`,
-    [classId],
+export async function setHidden(tx: Tx, id: string, hidden: boolean) {
+  const rows = await tx.query("update bank_questions set hidden = $2, updated_at = now() where id = $1 returning id", [id, hidden]);
+  if (rows.length === 0) throw new Error("question_not_found");
+}
+
+export async function deleteQuestion(tx: Tx, id: string) {
+  await tx.query("select delete_bank_question($1)", [id]);
+}
+
+export async function listStudents(tx: Tx) {
+  return tx.query<StudentRow>(`
+    select s.id, s.student_no, s.name, s.character,
+      (select count(*)::int from answers a where a.student_id = s.id) as answer_count,
+      (select count(*)::int from rounds r where r.student_id = s.id and r.finished_at is not null) as rounds_finished,
+      (select max(a.created_at)::text from answers a where a.student_id = s.id) as last_at
+    from students s
+    order by length(s.student_no), s.student_no, s.name`);
+}
+
+export async function getStudent(tx: Tx, id: string) {
+  const [s] = await tx.query<StudentRow>(
+    `select s.id, s.student_no, s.name, s.character,
+       (select count(*)::int from answers a where a.student_id = s.id) as answer_count,
+       (select count(*)::int from rounds r where r.student_id = s.id and r.finished_at is not null) as rounds_finished,
+       (select max(a.created_at)::text from answers a where a.student_id = s.id) as last_at
+     from students s where s.id = $1`,
+    [id],
   );
+  return s ?? null;
 }
 
-export async function addStudents(tx: Tx, classId: string, keys: string[]) {
-  const [r] = await tx.query<{ n: number }>("select add_students($1, $2::text[]) as n", [classId, keys]);
-  return r.n;
-}
-
-export async function deleteStudent(tx: Tx, studentId: string) {
-  await tx.query("delete from students where id = $1", [studentId]);
-}
-
-export async function publishIssues(tx: Tx, classId: string) {
-  const [r] = await tx.query<{ issues: PublishIssue[] }>("select class_publish_issues($1) as issues", [classId]);
-  return r.issues;
-}
-
-export async function publishClass(tx: Tx, classId: string) {
-  await tx.query("select publish_class($1)", [classId]);
-}
-
-export async function unpublishClass(tx: Tx, classId: string) {
-  await tx.query("select unpublish_class($1)", [classId]);
+export async function listAnswers(tx: Tx, studentId: string) {
+  return tx.query<AnswerRow>(
+    `select a.id, a.round_id, r.created_at::text as round_started, a.question_id, q.no as question_no,
+       a.snapshot, a.concept_ids, a.marks, a.stage_state, a.effect_text, a.self_check, a.created_at::text
+     from answers a
+     join rounds r on r.id = a.round_id
+     left join bank_questions q on q.id = a.question_id
+     where a.student_id = $1
+     order by r.created_at desc, array_position(r.question_ids, a.question_id)`,
+    [studentId],
+  );
 }

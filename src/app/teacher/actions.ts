@@ -16,14 +16,13 @@ import {
 import { appMode, teacherPassword } from "@/lib/config";
 import { getDatabase, type Tx } from "@/lib/db";
 import { dbErrorCode } from "@/lib/db/types";
-import { messageFor, type SlotType } from "@/lib/labels";
+import { messageFor } from "@/lib/labels";
 import { imageUrl, saveImage } from "@/lib/storage";
 import * as data from "@/lib/teacher/data";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SLOT_TYPES: SlotType[] = ["art", "daily", "color", "layout"];
 
 function assertUuid(...ids: string[]) {
   for (const id of ids) if (typeof id !== "string" || !UUID.test(id)) throw new Error("invalid_id");
@@ -46,7 +45,6 @@ async function attempt(fn: () => Promise<void>): Promise<ActionResult> {
   }
 }
 
-const classPath = (classId: string) => `/teacher/classes/${classId}`;
 
 // ---------------------------------------------------------------- 로그인
 
@@ -83,94 +81,69 @@ export async function logout() {
   store.delete(TEACHER_COOKIE);
   redirect("/teacher/login");
 }
+// ---------------------------------------------------------------- 문항 은행
 
-// ---------------------------------------------------------------- 수업
+export async function createQuestionAction(type: data.QuestionType) {
+  if (type !== "photo" && type !== "color") throw new Error("invalid_type");
+  const id = await asTeacher((tx) => data.createQuestion(tx, type));
+  redirect(`/teacher/questions/${id}`);
+}
 
-export async function createClassAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const title = String(form.get("title") ?? "").trim();
-  if (!title) return { ok: false, message: "수업 이름을 입력해 주세요." };
-  if (title.length > 100) return { ok: false, message: "수업 이름은 100자까지 쓸 수 있습니다." };
-  let id = "";
+/** 사진 여러 장 한꺼번에: 사진 한 장마다 사진 문항 초안(작성 중)을 하나씩 만든다 */
+export async function createPhotoDraftAction(form: FormData): Promise<ActionResult> {
+  const uid = await requireTeacher();
+  const file = form.get("file");
+  if (!(file instanceof File)) return { ok: false, message: "사진을 골라 주세요." };
   const r = await attempt(async () => {
-    id = await asTeacher((tx) => data.createClass(tx, title));
+    const path = await saveImage(uid, new Uint8Array(await file.arrayBuffer()), file.type);
+    await asTeacher((tx) => data.createQuestion(tx, "photo", path));
   });
-  if (!r.ok) return r;
-  redirect(classPath(id));
-}
-
-export async function publishAction(classId: string): Promise<ActionResult> {
-  assertUuid(classId);
-  const r = await attempt(() => asTeacher((tx) => data.publishClass(tx, classId)));
-  revalidatePath(classPath(classId));
-  return r;
-}
-
-export async function unpublishAction(classId: string): Promise<ActionResult> {
-  assertUuid(classId);
-  const r = await attempt(() => asTeacher((tx) => data.unpublishClass(tx, classId)));
-  revalidatePath(classPath(classId));
-  return r;
-}
-
-// ---------------------------------------------------------------- 문항 칸
-
-export async function addSlotAction(classId: string, lesson: 1 | 2, kind: "required" | "challenge", slotType: SlotType) {
-  assertUuid(classId);
-  if (![1, 2].includes(lesson) || !["required", "challenge"].includes(kind) || !SLOT_TYPES.includes(slotType)) {
-    return { ok: false, message: "칸 종류를 다시 골라 주세요." } satisfies ActionResult;
-  }
-  const r = await attempt(async () => {
-    await asTeacher((tx) => data.addSlot(tx, classId, lesson, kind, slotType));
-  });
-  revalidatePath(classPath(classId));
-  return r;
-}
-
-export async function deleteSlotAction(classId: string, questionId: string): Promise<ActionResult> {
-  assertUuid(classId, questionId);
-  const r = await attempt(() => asTeacher((tx) => data.deleteSlot(tx, questionId)));
-  revalidatePath(classPath(classId));
-  return r;
-}
-
-export async function moveSlotAction(classId: string, questionId: string, direction: -1 | 1): Promise<ActionResult> {
-  assertUuid(classId, questionId);
-  const r = await attempt(() => asTeacher((tx) => data.moveSlot(tx, questionId, direction === -1 ? -1 : 1)));
-  revalidatePath(classPath(classId));
+  revalidatePath("/teacher");
   return r;
 }
 
 export type SaveQuestionInput = {
-  slotType: SlotType;
+  category: data.Category | null;
   prompt: string;
   imagePath: string | null;
+  scene: { colors: string[] } | null;
   examples: data.Example[];
 };
 
-export async function saveQuestionAction(classId: string, questionId: string, input: SaveQuestionInput): Promise<ActionResult> {
-  assertUuid(classId, questionId);
-  // 모양만 정리하고, 내용 확인은 데이터베이스 함수(save_question)가 한다
+export async function saveQuestionAction(questionId: string, input: SaveQuestionInput): Promise<ActionResult> {
+  assertUuid(questionId);
+  // 모양만 정리하고, 내용 확인은 데이터베이스 함수(save_bank_question)가 한다
   const clean: SaveQuestionInput = {
-    slotType: input.slotType,
+    category: input.category === "art" || input.category === "daily" ? input.category : null,
     prompt: String(input.prompt ?? "").slice(0, 500),
     imagePath: input.imagePath ? String(input.imagePath) : null,
+    scene: input.scene && Array.isArray(input.scene.colors) ? { colors: input.scene.colors.slice(0, 5).map(String) } : null,
     examples: (Array.isArray(input.examples) ? input.examples : []).slice(0, 10).map((e) => ({
       concept_ids: Array.isArray(e.concept_ids) ? e.concept_ids.map(String).slice(0, 10) : [],
-      marks: Array.isArray(e.marks)
-        ? e.marks.slice(0, 30).map((m) => ({
-            x: Number(m.x),
-            y: Number(m.y),
-            ...(m.panel === "before" || m.panel === "after" ? { panel: m.panel } : {}),
-          }))
-        : [],
+      marks: Array.isArray(e.marks) ? e.marks.slice(0, 30).map((m) => ({ x: Number(m.x), y: Number(m.y) })) : [],
       explanation: String(e.explanation ?? "").slice(0, 500),
     })),
   };
-  const r = await attempt(async () => {
-    await asTeacher((tx) => data.saveQuestion(tx, questionId, clean));
-  });
-  revalidatePath(classPath(classId));
+  const r = await attempt(() => asTeacher((tx) => data.saveQuestion(tx, questionId, clean)));
+  revalidatePath("/teacher");
+  revalidatePath(`/teacher/questions/${questionId}`);
   return r;
+}
+
+export async function setHiddenAction(questionId: string, hidden: boolean): Promise<ActionResult> {
+  assertUuid(questionId);
+  const r = await attempt(() => asTeacher((tx) => data.setHidden(tx, questionId, !!hidden)));
+  revalidatePath("/teacher");
+  revalidatePath(`/teacher/questions/${questionId}`);
+  return r;
+}
+
+export async function deleteQuestionAction(questionId: string): Promise<ActionResult> {
+  assertUuid(questionId);
+  const r = await attempt(() => asTeacher((tx) => data.deleteQuestion(tx, questionId)));
+  if (!r.ok) return r;
+  revalidatePath("/teacher");
+  redirect("/teacher");
 }
 
 export async function uploadImageAction(
@@ -185,29 +158,4 @@ export async function uploadImageAction(
   } catch (e) {
     return { ok: false, message: messageFor(dbErrorCode(e)) };
   }
-}
-
-// ---------------------------------------------------------------- 학생
-
-export async function addStudentsAction(
-  classId: string,
-  keys: string[],
-): Promise<{ ok: true; added: number; skipped: number } | { ok: false; message: string }> {
-  assertUuid(classId);
-  const list = (Array.isArray(keys) ? keys : []).map((k) => String(k).trim()).filter(Boolean).slice(0, 500);
-  if (list.length === 0) return { ok: false, message: "등록할 식별값을 입력해 주세요." };
-  let added = 0;
-  const r = await attempt(async () => {
-    added = await asTeacher((tx) => data.addStudents(tx, classId, list));
-  });
-  revalidatePath(classPath(classId));
-  if (!r.ok) return r;
-  return { ok: true, added, skipped: new Set(list).size - added };
-}
-
-export async function deleteStudentAction(classId: string, studentId: string): Promise<ActionResult> {
-  assertUuid(classId, studentId);
-  const r = await attempt(() => asTeacher((tx) => data.deleteStudent(tx, studentId)));
-  revalidatePath(classPath(classId));
-  return r;
 }

@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { nextRequired } from "@/lib/student/data";
+import { questionLabel } from "@/lib/labels";
+import { nextItem, roundProgress, ROUND_SIZE } from "@/lib/student/data";
 import { loadStudent } from "@/lib/student/session";
-import { SLOT_LABEL } from "@/lib/labels";
 import { Loading } from "@/components/Loading";
 import { StudentHeader } from "@/components/StudentHeader";
+import { btn } from "@/components/ui";
 import { CharacterPicker } from "./CharacterPicker";
+import { StartRoundButton } from "./StartRoundButton";
 import { StartSound } from "./StartSound";
 
 // 학습 목표 두 문장 (PRD 1절 그대로)
@@ -27,20 +29,38 @@ async function Content() {
   const loaded = await loadStudent();
   if (!loaded) redirect("/");
   const { state } = loaded;
-  const next = nextRequired(state);
-  const started = state.questions.some((q) => q.submission);
-  const required = state.questions.filter((q) => q.kind === "required");
-  const challenges = state.questions.filter((q) => q.kind === "challenge");
+  const round = state.round;
+  const open = round && !round.finished;
+  const next = nextItem(state);
+  const { done, total } = roundProgress(state);
+
+  let start;
+  if (open && next) {
+    start = (
+      <Link href={`/learn/${next.question_id}`} className={`${btn.primary} px-8 py-3 text-lg`}>
+        {done === 0 ? "학습 시작" : `이어서 하기 (${done} / ${total})`}
+      </Link>
+    );
+  } else if (state.bank_size === 0) {
+    start = <p className="text-sm text-zinc-500">선생님이 아직 문항을 준비하지 않았어요. 잠시 뒤 다시 들어와 주세요.</p>;
+  } else {
+    start = <StartRoundButton label={round?.finished ? "한 번 더! (새 10문항)" : "학습 시작"} />;
+  }
 
   return (
     <>
       <StartSound />
       <StudentHeader state={state} />
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 p-4">
-        {state.progress.completed && (
-          <section className="rounded-2xl bg-green-50 p-5 text-center" role="status">
-            <p className="text-2xl font-bold text-green-800">학습 완료</p>
-            <p className="mt-1 text-sm text-green-700">필수 문항 {state.progress.required_total}개를 모두 마쳤습니다.</p>
+        {round?.finished && (
+          <section className="rounded-2xl bg-gradient-to-br from-amber-100 to-pink-100 p-6 text-center" role="status">
+            <p className="text-4xl" aria-hidden>
+              🏁
+            </p>
+            <p className="mt-1 text-2xl font-bold text-amber-900">완주!</p>
+            <p className="mt-1 text-sm text-amber-800">
+              이번 판 {total}문항을 모두 마쳤어요. 지금까지 {state.rounds_finished}번 완주, 모두 {state.answered_total}문항을 풀었어요.
+            </p>
           </section>
         )}
 
@@ -54,53 +74,46 @@ async function Content() {
               </li>
             ))}
           </ol>
+          <p className="mt-3 text-sm text-zinc-500">
+            한 판에 무작위 {ROUND_SIZE}문항이 나와요. 아직 안 푼 문항이 먼저 나옵니다.
+          </p>
         </section>
 
-        <CharacterPicker
-          initial={state.student.character}
-          startHref={next ? `/learn/${next.id}` : null}
-          startLabel={started ? "이어서 학습하기" : "학습 시작"}
-        />
+        <CharacterPicker initial={state.student.character} start={start} />
 
-        <section>
-          <h2 className="mb-2 font-semibold">문항</h2>
-          <ul className="space-y-2">
-            {required.map((q, i) => (
-              <QuestionRow key={q.id} q={q} label={`${i + 1}. ${q.lesson}차시 · ${SLOT_LABEL[q.slot_type]}`} />
-            ))}
-          </ul>
-        </section>
-
-        {challenges.length > 0 && (
+        {open && (
           <section>
-            <h2 className="mb-2 font-semibold">도전 · 선택</h2>
-            {state.progress.completed ? (
-              <ul className="space-y-2">
-                {challenges.map((q, i) => (
-                  <QuestionRow key={q.id} q={q} label={`도전 ${i + 1}. ${q.lesson}차시 · ${SLOT_LABEL[q.slot_type]}`} />
-                ))}
-              </ul>
-            ) : (
-              <p className="rounded-xl bg-zinc-50 p-4 text-sm text-zinc-500">필수 문항을 모두 마치면 도전 문항이 열립니다.</p>
-            )}
+            <h2 className="mb-2 font-semibold">이번 판 문항</h2>
+            <ul className="space-y-2">
+              {round.items.map((item, i) => {
+                const answered = !!item.answer;
+                const label = item.question ? questionLabel(item.question) : "지워진 문항";
+                return (
+                  <li key={item.question_id}>
+                    {item.question ? (
+                      <Link
+                        href={`/learn/${item.question_id}`}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 hover:border-amber-400"
+                      >
+                        <span>
+                          {i + 1}. {label}
+                        </span>
+                        <span className={`shrink-0 text-sm ${answered ? "text-green-700" : "text-zinc-400"}`}>
+                          {answered ? "✓ 제출함 · 다시 보기" : "아직"}
+                        </span>
+                      </Link>
+                    ) : (
+                      <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-zinc-400">
+                        {i + 1}. {label}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         )}
       </main>
     </>
-  );
-}
-
-function QuestionRow({ q, label }: { q: { id: string; submission: unknown }; label: string }) {
-  const done = !!q.submission;
-  return (
-    <li>
-      <Link
-        href={`/learn/${q.id}`}
-        className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 hover:border-amber-400"
-      >
-        <span>{label}</span>
-        <span className={`shrink-0 text-sm ${done ? "text-green-700" : "text-zinc-400"}`}>{done ? "✓ 제출함 · 다시 보기" : "아직"}</span>
-      </Link>
-    </li>
   );
 }
