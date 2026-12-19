@@ -18,6 +18,7 @@ import { getDatabase, type Tx } from "@/lib/db";
 import { dbErrorCode } from "@/lib/db/types";
 import { messageFor } from "@/lib/labels";
 import { imageUrl, isSafeImagePath, saveImage } from "@/lib/storage";
+import type { Scene } from "@/lib/scene";
 import { youtubeThumbnailUrls } from "@/lib/youtube";
 import * as data from "@/lib/teacher/data";
 
@@ -117,10 +118,27 @@ export type SaveQuestionInput = {
   category: data.Category | null;
   prompt: string;
   imagePath: string | null;
-  scene: { colors: string[] } | null;
+  scene: Scene | null;
   media: data.Media | null;
   examples: data.Example[];
 };
+
+function cleanScene(s: unknown): Scene | null {
+  if (!s || typeof s !== "object") return null;
+  const v = s as Record<string, unknown>;
+  if (v.kind === "image") {
+    const regions = Array.isArray(v.regions) ? v.regions.slice(0, 20) : [];
+    return {
+      kind: "image",
+      image_path: String(v.image_path ?? ""),
+      regions: regions.map((r) => {
+        const x = (r ?? {}) as Record<string, unknown>;
+        return { name: String(x.name ?? "").slice(0, 60), mask_path: String(x.mask_path ?? "") };
+      }),
+    };
+  }
+  return Array.isArray(v.colors) ? { colors: v.colors.slice(0, 5).map(String) } : null;
+}
 
 function cleanMedia(m: unknown): data.Media | null {
   if (!m || typeof m !== "object") return null;
@@ -138,7 +156,7 @@ export async function saveQuestionAction(questionId: string, input: SaveQuestion
     category: input.category === "art" || input.category === "daily" ? input.category : null,
     prompt: String(input.prompt ?? "").slice(0, 500),
     imagePath: input.imagePath ? String(input.imagePath) : null,
-    scene: input.scene && Array.isArray(input.scene.colors) ? { colors: input.scene.colors.slice(0, 5).map(String) } : null,
+    scene: cleanScene(input.scene),
     media: cleanMedia(input.media),
     examples: (Array.isArray(input.examples) ? input.examples : []).slice(0, 10).map((e) => ({
       concept_ids: Array.isArray(e.concept_ids) ? e.concept_ids.map(String).slice(0, 10) : [],

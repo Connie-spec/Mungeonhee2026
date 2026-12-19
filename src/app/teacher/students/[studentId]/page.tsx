@@ -11,6 +11,7 @@ import { Loading } from "@/components/Loading";
 import { TeacherHeader } from "@/components/TeacherHeader";
 import { card } from "@/components/ui";
 import { shortDate } from "@/lib/format";
+import { sceneOriginal } from "@/lib/scene";
 
 type Props = { params: Promise<{ studentId: string }> };
 
@@ -82,7 +83,7 @@ async function Content({ params }: Props) {
                 <AnswerVisual
                   visual={
                     a.snapshot.type === "color"
-                      ? { kind: "color", original: a.snapshot.scene?.colors ?? [], final: a.stage_state?.final ?? [] }
+                      ? { kind: "color", scene: a.snapshot.scene!, final: a.stage_state?.final ?? sceneOriginal(a.snapshot.scene!) }
                       : { kind: "photo", url: imageUrl(a.snapshot.image_path)!, media: a.snapshot.media }
                   }
                   marks={a.marks}

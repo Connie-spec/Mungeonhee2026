@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 빌드할 때 복사해 오는 AI 실행 파일
+    "public/ort/**",
   ]),
 ]);
 

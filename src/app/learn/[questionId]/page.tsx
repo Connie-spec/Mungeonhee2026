@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDatabase } from "@/lib/db";
 import { questionLabel } from "@/lib/labels";
+import { sceneOriginal } from "@/lib/scene";
 import { imageUrl } from "@/lib/storage";
 import { nextItem } from "@/lib/student/data";
 import { loadStudent } from "@/lib/student/session";
@@ -42,7 +43,6 @@ async function Content({ params }: Props) {
 
   const next = nextItem(state, questionId);
   const title = `${item.position}번 · ${questionLabel(q)}`;
-  const original = q.scene?.colors ?? [];
 
   return (
     <>
@@ -68,7 +68,7 @@ async function Content({ params }: Props) {
             questionId={questionId}
             visual={
               q.type === "color"
-                ? { kind: "color", original, final: item.answer.stage_state?.final ?? original }
+                ? { kind: "color", scene: q.scene!, final: item.answer.stage_state?.final ?? sceneOriginal(q.scene!) }
                 : { kind: "photo", url: imageUrl(q.image_path)! }
             }
             concepts={concepts}
@@ -82,7 +82,7 @@ async function Content({ params }: Props) {
             draftKey={`draft:${state.student.id}:${round.id}:${questionId}`}
             roundId={round.id}
             questionId={questionId}
-            original={original}
+            scene={q.scene!}
             concepts={concepts}
           />
         ) : (

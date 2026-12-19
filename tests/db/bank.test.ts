@@ -479,3 +479,69 @@ describe("사진·영상 문항 (GIF·MP4·유튜브)", () => {
     expect(await put(`${A}/11111111-2222-4333-8444-999999999999.mov`, "video/quicktime")).not.toBe("(no error)");
   });
 });
+
+describe("의상 색 문항: 이미지 무대", () => {
+  const PHOTO = `${A}/11111111-2222-4333-8444-aaaaaaaaaaaa.jpg`;
+  const MASK1 = `${A}/11111111-2222-4333-8444-bbbbbbbbbbbb.png`;
+  const MASK2 = `${A}/11111111-2222-4333-8444-cccccccccccc.png`;
+  const scene = {
+    kind: "image" as const,
+    image_path: PHOTO,
+    regions: [
+      { name: "1번 인물 상의", mask_path: MASK1 },
+      { name: "2번 인물 바지", mask_path: MASK2 },
+    ],
+  };
+
+  async function imageQuestion(s: unknown) {
+    const id = await asTeacher((tx) => teacher.createQuestion(tx, "color"));
+    const err = await errorOf(
+      asTeacher((tx) =>
+        teacher.saveQuestion(tx, id, {
+          category: null,
+          prompt: "옷 색을 바꾸어 비교해 보세요.",
+          imagePath: null,
+          scene: s as never,
+          examples: [{ concept_ids: ["color", "contrast"], marks: [], explanation: "한 사람만 빨간 옷이라 눈에 띈다." }],
+        }),
+      ),
+    );
+    return { id, err };
+  }
+
+  it("이미지와 옷 영역(1~15개, 내 파일만)을 확인해 저장한다", async () => {
+    expect((await imageQuestion({ ...scene, regions: [] })).err).toBe("invalid_scene");
+    expect((await imageQuestion({ ...scene, regions: [{ name: " ", mask_path: MASK1 }] })).err).toBe("invalid_scene");
+    expect((await imageQuestion({ ...scene, regions: [{ name: "상의", mask_path: PHOTO }] })).err).toBe("invalid_scene");
+    expect(
+      (await imageQuestion({ ...scene, image_path: `${B}/11111111-2222-4333-8444-aaaaaaaaaaaa.jpg` })).err,
+    ).toBe("invalid_scene");
+    const { id, err } = await imageQuestion({ ...scene, extra: "x" });
+    expect(err).toBe("(no error)");
+    expect((await asTeacher((tx) => teacher.getQuestion(tx, id)))!.scene).toEqual(scene);
+  });
+
+  it("학생은 옷마다 색 또는 원래 색(null)을 골라 제출한다", async () => {
+    const { id } = await imageQuestion(scene);
+    await asStudent((tx) => student.enter(tx, "10303", "최하늘"));
+    const s = await asStudent((tx) => student.startRound(tx, "10303", "최하늘"));
+    expect(s.round!.items[0].question!.scene).toEqual(scene);
+    const send = (final: unknown, candidates: unknown[] = []) =>
+      errorOf(
+        asStudent((tx) =>
+          student.submit(tx, "10303", "최하늘", {
+            roundId: s.round!.id,
+            questionId: id,
+            conceptIds: ["color"],
+            marks: [{ x: 0.5, y: 0.5 }],
+            stageState: { final, candidates } as never,
+            effectText: "빨간 상의가 눈에 띈다.",
+          }),
+        ),
+      );
+    expect(await send(BLUE5)).toBe("missing_final"); // 옷 수(2)와 다름
+    expect(await send(["#ef4444", "red"])).toBe("missing_final");
+    expect(await send(["#ef4444", null], [[null, "#2563eb", null]])).toBe("invalid_stage_state");
+    expect(await send(["#ef4444", null], [["#ef4444", null]])).toBe("(no error)");
+  });
+});

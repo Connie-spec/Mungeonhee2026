@@ -5,6 +5,7 @@ import { requireTeacher } from "@/lib/auth";
 import { getDatabase } from "@/lib/db";
 import { TYPE_LABEL } from "@/lib/labels";
 import { imageUrl } from "@/lib/storage";
+import { isImageScene } from "@/lib/scene";
 import * as data from "@/lib/teacher/data";
 import { Loading } from "@/components/Loading";
 import { TeacherHeader } from "@/components/TeacherHeader";
@@ -57,7 +58,8 @@ async function Content({ params }: Props) {
             prompt: q.prompt,
             imagePath: q.image_path,
             imageUrl: imageUrl(q.image_path),
-            colors: q.scene?.colors ?? data.DEFAULT_SCENE.colors,
+            colors: q.scene && !isImageScene(q.scene) ? q.scene.colors : data.DEFAULT_SCENE.colors,
+            imageScene: q.scene && isImageScene(q.scene) ? q.scene : null,
             media: q.media,
             examples: q.examples,
           }}

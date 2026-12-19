@@ -1,5 +1,6 @@
 // 교사 화면이 쓰는 읽기·쓰기. 모두 교사 권한의 트랜잭션(tx) 안에서 실행되어 접근 규칙을 따른다.
 import type { Tx } from "../db/types";
+import type { Scene } from "../scene";
 import type { Example, Mark, Media, QuestionView, SelfCheck, StageState } from "../student/data";
 
 export type { Example, Mark, Media };
@@ -22,7 +23,7 @@ export type BankQuestion = {
   category: Category | null;
   prompt: string;
   image_path: string | null;
-  scene: { colors: string[] } | null;
+  scene: Scene | null;
   media: Media | null;
   examples: Example[];
   ready: boolean;
@@ -104,7 +105,7 @@ export async function saveQuestion(
     category: Category | null;
     prompt: string;
     imagePath: string | null;
-    scene: { colors: string[] } | null;
+    scene: Scene | null;
     media?: Media | null;
     examples: Example[];
   },

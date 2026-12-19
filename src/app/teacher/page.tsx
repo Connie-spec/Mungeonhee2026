@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireTeacher } from "@/lib/auth";
 import { getDatabase } from "@/lib/db";
 import { MEDIA_LABEL, questionLabel } from "@/lib/labels";
+import { isImageScene } from "@/lib/scene";
 import { imageUrl } from "@/lib/storage";
 import { listBank, type BankQuestion } from "@/lib/teacher/data";
 import { Loading } from "@/components/Loading";
@@ -81,8 +82,11 @@ function QuestionCard({ q }: { q: BankQuestion }) {
             ▶ {MEDIA_LABEL[q.media.kind]}
           </span>
         )}
-        {q.type === "color" ? (
-          <Stage colors={q.scene?.colors ?? []} label={`${q.no}번 무대`} />
+        {q.type === "color" && q.scene && isImageScene(q.scene) ? (
+          // eslint-disable-next-line @next/next/no-img-element -- 이미지 무대 미리보기
+          <img src={imageUrl(q.scene.image_path)!} alt={`${q.no}번 무대`} className="h-full w-full object-cover" loading="lazy" />
+        ) : q.type === "color" ? (
+          <Stage colors={q.scene && !isImageScene(q.scene) ? q.scene.colors : []} label={`${q.no}번 무대`} />
         ) : q.image_path ? (
           // eslint-disable-next-line @next/next/no-img-element -- 문항 사진 미리보기
           <img src={imageUrl(q.image_path)!} alt={`${q.no}번 사진`} className="h-full w-full object-cover" loading="lazy" />

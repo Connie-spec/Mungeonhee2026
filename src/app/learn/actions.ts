@@ -98,7 +98,9 @@ export type SubmitInput = {
   effectText: string;
 };
 
-const cleanColors = (v: unknown) => (Array.isArray(v) ? v.slice(0, 5).map((c) => String(c).toLowerCase()) : []);
+// 팝콘 무대는 색 5개, 이미지 무대는 옷(15개까지)마다 색 또는 null(원래 색)
+const cleanColors = (v: unknown) =>
+  Array.isArray(v) ? v.slice(0, 15).map((c) => (c === null ? null : String(c).toLowerCase())) : [];
 
 export async function submitAction(input: SubmitInput): Promise<{ ok: true; finished: boolean } | Fail> {
   if (!UUID.test(String(input?.roundId)) || !UUID.test(String(input?.questionId))) {
@@ -110,7 +112,7 @@ export async function submitAction(input: SubmitInput): Promise<{ ok: true; fini
         candidates: (Array.isArray(input.stageState.candidates) ? input.stageState.candidates : []).slice(0, 5).map(cleanColors),
       }
     : null;
-  if (stage && ![stage.final, ...stage.candidates].every((list) => list.every((c) => HEX.test(c)))) {
+  if (stage && ![stage.final, ...stage.candidates].every((list) => list.every((c) => c === null || HEX.test(c)))) {
     return fail(new Error("invalid_stage_state"));
   }
   const clean = {

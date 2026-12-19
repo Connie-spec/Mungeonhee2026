@@ -1,14 +1,15 @@
 "use client";
 // 제출한 답의 그림: 사진 문항은 사진 위 표시, 의상 색 문항은 최종 무대 위 표시 + 바꾸기 전과 비교.
+import { sceneOriginal, type Scene, type SceneColors } from "@/lib/scene";
 import type { Media } from "@/lib/student/data";
 import { CompareSlider } from "./CompareSlider";
 import { MediaPlayer } from "./MediaPlayer";
 import { MarkCanvas, type Mark } from "./MarkCanvas";
-import { Stage } from "./Stage";
+import { SceneView } from "./SceneView";
 
 export type Visual =
   | { kind: "photo"; url: string; media?: Media | null }
-  | { kind: "color"; original: string[]; final: string[] };
+  | { kind: "color"; scene: Scene; final: SceneColors };
 
 export function AnswerVisual({ visual, marks, overlay = [] }: { visual: Visual; marks: Mark[]; overlay?: Mark[] }) {
   if (visual.kind === "photo") {
@@ -30,11 +31,14 @@ export function AnswerVisual({ visual, marks, overlay = [] }: { visual: Visual; 
   return (
     <div className="space-y-3">
       <MarkCanvas alt="최종 선택한 무대와 표시" variant="circle" marks={marks} overlay={overlay}>
-        <Stage colors={visual.final} label="최종 선택한 무대" />
+        <SceneView scene={visual.scene} colors={visual.final} label="최종 선택한 무대" />
       </MarkCanvas>
       <div>
         <p className="mb-1 text-sm text-zinc-600">기준선을 밀어 바꾸기 전과 비교</p>
-        <CompareSlider before={<Stage colors={visual.original} label="바꾸기 전" />} after={<Stage colors={visual.final} label="바꾼 뒤" />} />
+        <CompareSlider
+          before={<SceneView scene={visual.scene} colors={sceneOriginal(visual.scene)} label="바꾸기 전" />}
+          after={<SceneView scene={visual.scene} colors={visual.final} label="바꾼 뒤" />}
+        />
       </div>
     </div>
   );

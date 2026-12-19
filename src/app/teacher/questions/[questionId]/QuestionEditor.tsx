@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { ColorPalette } from "@/components/ColorPalette";
 import { ConceptPicker } from "@/components/ConceptPicker";
 import { MarkCanvas } from "@/components/MarkCanvas";
@@ -9,6 +9,8 @@ import { btn, card, input } from "@/components/ui";
 import { CATEGORY_LABEL, MEDIA_LABEL, colorName } from "@/lib/labels";
 import type { Category, Concept, Example, Media, QuestionType } from "@/lib/teacher/data";
 import { deleteQuestionAction, saveQuestionAction, setHiddenAction } from "../../actions";
+import type { ImageScene, Scene } from "@/lib/scene";
+import { ImageSceneEditor, type ImageSceneHandle } from "./ImageSceneEditor";
 import { MediaSection, type Source } from "./MediaSection";
 
 const DEFAULT_PROMPT = {
@@ -40,6 +42,7 @@ export function QuestionEditor({
     imagePath: string | null;
     imageUrl: string | null;
     colors: string[];
+    imageScene: ImageScene | null;
     media: Media | null;
     examples: Example[];
   };
@@ -51,6 +54,8 @@ export function QuestionEditor({
   const [source, setSource] = useState<Source>(initial.media?.kind ?? "photo");
   const [media, setMedia] = useState<Media | null>(initial.media);
   const [colors, setColors] = useState(initial.colors);
+  const [stageKind, setStageKind] = useState<"popcorn" | "image">(initial.imageScene ? "image" : "popcorn");
+  const sceneRef = useRef<ImageSceneHandle>(null);
   const [figure, setFigure] = useState<number | null>(null);
   const [examples, setExamples] = useState<Example[]>(initial.examples.length ? initial.examples : [emptyExample()]);
   const [uploading, setUploading] = useState(false);
@@ -82,11 +87,22 @@ export function QuestionEditor({
     }
     startSave(async () => {
       setNotice(null);
+      let scene: Scene | null = null;
+      if (!photo) {
+        if (stageKind === "image") {
+          try {
+            scene = await sceneRef.current!.commit();
+          } catch (e) {
+            setNotice({ ok: false, text: e instanceof Error ? e.message : "무대를 저장하지 못했습니다." });
+            return;
+          }
+        } else scene = { colors };
+      }
       const r = await saveQuestionAction(questionId, {
         category: photo ? category : null,
         prompt,
         imagePath: photo ? image.path : null,
-        scene: photo ? null : { colors },
+        scene,
         media: photo && source !== "photo" ? media : null,
         examples: photo ? examples : examples.map((e) => ({ ...e, marks: [] })),
       });
@@ -158,7 +174,42 @@ export function QuestionEditor({
         </>
       ) : (
         <section className={card}>
-          <h2 className="font-semibold">처음 의상 색</h2>
+          <h2 className="font-semibold">무대</h2>
+          <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="무대 종류">
+            {(
+              [
+                ["popcorn", "팝콘 무대 (앱이 그린 그림)"],
+                ["image", "내 이미지"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={stageKind === k}
+                onClick={() => setStageKind(k)}
+                className={`rounded-lg border px-4 py-2 ${stageKind === k ? "border-amber-500 bg-amber-50 font-semibold" : "border-zinc-300"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {stageKind === "image" ? (
+            <div className="mt-3">
+              <p className="mb-2 text-sm text-zinc-500">
+                인물들이 나온 이미지를 올리고, 학생이 색을 바꿀 옷을 정하세요. 학생은 옷을 눌러 색을 바꾸고, 옷의 주름과 명암은 그대로 남습니다.
+              </p>
+              <ImageSceneEditor
+                ref={sceneRef}
+                initial={initial.imageScene}
+                busy={uploading}
+                onBusy={setUploading}
+                onError={(text) => setNotice(text ? { ok: false, text } : null)}
+              />
+            </div>
+          ) : (
+          <>
+          <h3 className="mt-4 font-medium">처음 의상 색</h3>
           <p className="mt-1 text-sm text-zinc-500">
             인물을 눌러 고른 뒤 아래 색을 누르세요. 학생은 이 무대에서 출발해 색을 바꾸고 비교합니다.
           </p>
@@ -185,6 +236,8 @@ export function QuestionEditor({
           >
             모두 이 색으로
           </button>
+          </>
+          )}
         </section>
       )}
 

@@ -43,3 +43,6 @@ next-env.d.ts
 # 연습 모드 데이터 (이 PC 전용)
 /.local-data/
 !.env.example
+
+# 옷 찾기 AI 실행 파일 (빌드할 때 node_modules 에서 복사)
+/public/ort/

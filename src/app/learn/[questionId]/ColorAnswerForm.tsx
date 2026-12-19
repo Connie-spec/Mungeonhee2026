@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { ColorPalette } from "@/components/ColorPalette";
 import { CompareSlider } from "@/components/CompareSlider";
 import { MarkCanvas, type Mark } from "@/components/MarkCanvas";
-import { Stage } from "@/components/Stage";
+import { SceneView } from "@/components/SceneView";
 import { btn, input } from "@/components/ui";
 import { colorName } from "@/lib/labels";
+import { isImageScene, sceneOriginal, slotName, type Scene, type SceneColors } from "@/lib/scene";
 import type { Concept } from "@/lib/teacher/data";
 import { submitAction } from "../actions";
 import { Step } from "./Step";
@@ -16,10 +17,10 @@ import { StudentConceptPicker } from "./StudentConceptPicker";
 const MAX_CANDIDATES = 3;
 
 type Draft = {
-  colors: string[];
-  candidates: string[][];
+  colors: SceneColors;
+  candidates: SceneColors[];
   view: number;
-  final: string[] | null;
+  final: SceneColors | null;
   conceptIds: string[];
   marks: Mark[];
   effectText: string;
@@ -43,22 +44,24 @@ const FIELD_OF: Record<string, Field> = {
   effect_too_long: "effect",
 };
 
-const same = (a: string[] | null, b: string[] | null) => !!a && !!b && a.join() === b.join();
+const same = (a: SceneColors | null, b: SceneColors | null) => !!a && !!b && a.join() === b.join();
 
 export function ColorAnswerForm({
   draftKey,
   roundId,
   questionId,
-  original,
+  scene,
   concepts,
 }: {
   draftKey: string;
   roundId: string;
   questionId: string;
-  original: string[];
+  scene: Scene;
   concepts: Concept[];
 }) {
   const router = useRouter();
+  const original = sceneOriginal(scene);
+  const image = isImageScene(scene);
   const empty: Draft = { colors: original, candidates: [], view: 0, final: null, conceptIds: [], marks: [], effectText: "" };
   const [draft, setDraft] = useState<Draft>(empty);
   const [figure, setFigure] = useState<number | null>(null);
@@ -74,7 +77,7 @@ export function ColorAnswerForm({
     try {
       const saved = JSON.parse(localStorage.getItem(draftKey) ?? "null");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 브라우저에만 있는 임시 답을 처음 한 번 불러온다
-      if (saved?.colors?.length === 5) setDraft({ ...empty, ...saved });
+      if (saved?.colors?.length === original.length) setDraft({ ...empty, ...saved });
     } catch {
       /* 임시 답을 못 읽으면 처음부터 */
     }
@@ -164,12 +167,39 @@ export function ColorAnswerForm({
 
   return (
     <div className="space-y-5">
-      <Step no={1} title="인물을 눌러 의상 색을 바꿔 보세요" hint="마음에 드는 결과는 '후보로 저장'을 눌러 3개까지 모아 두세요.">
+      <Step
+        no={1}
+        title={image ? "옷을 눌러 색을 바꿔 보세요" : "인물을 눌러 의상 색을 바꿔 보세요"}
+        hint="마음에 드는 결과는 '후보로 저장'을 눌러 3개까지 모아 두세요."
+      >
         <div className="overflow-hidden rounded-lg border border-zinc-200">
-          <Stage colors={draft.colors} selected={figure} onSelect={setFigure} label="색을 바꾸는 무대" />
+          <SceneView scene={scene} colors={draft.colors} selected={figure} onSelect={setFigure} label="색을 바꾸는 무대" />
         </div>
+        {image && (
+          <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="색을 바꿀 옷">
+            {scene.regions.map((r, i) => (
+              <button
+                key={i}
+                type="button"
+                role="radio"
+                aria-checked={figure === i}
+                onClick={() => setFigure(i)}
+                className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${
+                  figure === i ? "border-amber-500 bg-amber-50 font-semibold" : "border-zinc-300 bg-white"
+                }`}
+              >
+                <Swatch hex={draft.colors[i]} />
+                {r.name}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="mt-2 text-sm text-zinc-600">
-          {figure === null ? "먼저 인물을 눌러 고르세요." : `인물 ${figure + 1} · 지금 색: ${colorName(draft.colors[figure])}`}
+          {figure === null
+            ? image
+              ? "먼저 그림에서 옷을 누르거나 위 이름을 눌러 고르세요."
+              : "먼저 인물을 눌러 고르세요."
+            : `${slotName(scene, figure)} · 지금 색: ${draft.colors[figure] ? colorName(draft.colors[figure]!) : "원래 색"}`}
         </p>
         <div className="mt-2">
           <ColorPalette value={figure === null ? null : draft.colors[figure]} disabled={figure === null} onPick={paint} />
@@ -224,8 +254,8 @@ export function ColorAnswerForm({
                       }`}
                     >
                       <span className="flex gap-0.5" aria-hidden>
-                        {c.map((hex, k) => (
-                          <span key={k} className="inline-block h-3 w-2 rounded-sm border border-black/20" style={{ backgroundColor: hex }} />
+                        {c.slice(0, 15).map((hex, k) => (
+                          <Swatch key={k} hex={hex} small />
                         ))}
                       </span>
                       후보 {i + 1}
@@ -245,8 +275,8 @@ export function ColorAnswerForm({
             </div>
             {viewing && (
               <CompareSlider
-                before={<Stage colors={original} label="바꾸기 전" />}
-                after={<Stage colors={viewing} label="바꾼 뒤" />}
+                before={<SceneView scene={scene} colors={original} label="바꾸기 전" />}
+                after={<SceneView scene={scene} colors={viewing} label="바꾼 뒤" />}
               />
             )}
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -274,7 +304,7 @@ export function ColorAnswerForm({
       >
         {draft.final ? (
           <MarkCanvas alt="최종 선택한 무대" variant="circle" marks={draft.marks} onChange={(marks) => update({ marks })}>
-            <Stage colors={draft.final} label="최종 선택한 무대" />
+            <SceneView scene={scene} colors={draft.final} label="최종 선택한 무대" />
           </MarkCanvas>
         ) : (
           <p className="rounded-lg bg-zinc-50 p-4 text-center text-sm text-zinc-500">2단계에서 최종 선택을 하면 여기에 표시할 수 있어요.</p>
@@ -288,7 +318,7 @@ export function ColorAnswerForm({
           onChange={(e) => update({ effectText: e.target.value })}
           rows={3}
           maxLength={300}
-          placeholder="예: 가운데 인물만 노란 의상이라 그 인물에게 시선이 먼저 간다."
+          placeholder={image ? "예: 한 사람만 빨간 옷이라 그 사람에게 시선이 먼저 간다." : "예: 가운데 인물만 노란 의상이라 그 인물에게 시선이 먼저 간다."}
           className={`${input} text-base`}
         />
         <p className="mt-1 text-right text-xs text-zinc-400">{draft.effectText.length} / 300</p>
@@ -305,5 +335,20 @@ export function ColorAnswerForm({
         </button>
       </div>
     </div>
+  );
+}
+
+/** 색 조각. null 이면 원래 색(빗금) */
+function Swatch({ hex, small = false }: { hex: string | null; small?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`inline-block rounded-sm border border-black/20 ${small ? "h-3 w-2" : "h-3 w-3"}`}
+      style={
+        hex
+          ? { backgroundColor: hex }
+          : { background: "repeating-linear-gradient(45deg,#e4e4e7 0 2px,#fff 2px 4px)" }
+      }
+    />
   );
 }
