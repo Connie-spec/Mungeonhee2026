@@ -17,6 +17,14 @@ const fail = (e: unknown): Fail => {
   const code = dbErrorCode(e).split(":")[0];
   return { ok: false, code, message: messageFor(code) };
 };
+// 학교 갤러리처럼 다른 누리집이 이 앱을 틀(iframe)에 넣어 보여 주면, 'lax' 쿠키는 브라우저가 보내 주지 않아
+// 입장한 뒤 '학습 시작'을 눌러도 학생을 잊어버린다. 실제 사이트(https)에서는 틀 안에서도 쓰이는 쿠키로 둔다.
+const embeddable = process.env.NODE_ENV === "production";
+const STUDENT_COOKIE_OPTIONS = {
+  httpOnly: true,
+  path: "/",
+  ...(embeddable ? { sameSite: "none" as const, secure: true, partitioned: true } : { sameSite: "lax" as const }),
+};
 const isRedirect = (e: unknown) => !!e && typeof e === "object" && "digest" in e;
 
 async function asStudent<T>(fn: (tx: Tx, s: StudentSession) => Promise<T>) {
@@ -42,17 +50,13 @@ export async function enterAction(_prev: Fail | null, form: FormData): Promise<F
   } catch (e) {
     return fail(e);
   }
-  (await cookies()).set(STUDENT_COOKIE, JSON.stringify({ no, name }), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 180,
-  });
+  (await cookies()).set(STUDENT_COOKIE, JSON.stringify({ no, name }), { ...STUDENT_COOKIE_OPTIONS, maxAge: 60 * 60 * 24 * 180 });
   redirect("/learn");
 }
 
 export async function leaveAction() {
-  (await cookies()).delete(STUDENT_COOKIE);
+  // 넣을 때와 같은 설정으로 지워야 틀 안에서도 지워진다
+  (await cookies()).set(STUDENT_COOKIE, "", { ...STUDENT_COOKIE_OPTIONS, maxAge: 0 });
   redirect("/");
 }
 

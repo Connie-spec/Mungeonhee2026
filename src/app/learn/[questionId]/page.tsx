@@ -55,7 +55,7 @@ async function Content({ params }: Props) {
       )}
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-4">
         <div className="flex items-center justify-between gap-2">
-          <Link href="/learn" className="text-sm text-zinc-500 hover:underline">
+          <Link href={round.finished ? "/learn?finish=1" : "/learn"} className="text-sm text-zinc-500 hover:underline">
             ← 처음 화면
           </Link>
           <span className="text-sm font-medium text-amber-700">{title}</span>

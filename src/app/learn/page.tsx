@@ -50,7 +50,8 @@ async function Content({ searchParams }: Props) {
   } else if (state.bank_size === 0) {
     start = <p className="text-sm text-zinc-500">선생님이 아직 문항을 준비하지 않았어요. 잠시 뒤 다시 들어와 주세요.</p>;
   } else {
-    start = <StartRoundButton label={round?.finished ? "한 번 더! (새 10문항)" : "학습 시작"} />;
+    // '한 번 더'는 막 완주했을 때 완주 장면에서만 묻는다. 처음 화면은 늘 '학습 시작'.
+    start = <StartRoundButton label="학습 시작" />;
   }
 
   return (
@@ -67,7 +68,7 @@ async function Content({ searchParams }: Props) {
         />
       )}
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 p-4">
-        {round?.finished && (
+        {round?.finished && justFinished && (
           <section className="rounded-2xl bg-gradient-to-br from-amber-100 to-pink-100 p-6 text-center" role="status">
             <p className="text-4xl" aria-hidden>
               🏁
