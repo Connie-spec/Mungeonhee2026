@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { AnswerVisual, type Visual } from "@/components/AnswerVisual";
 import { PencilCircle } from "@/components/PencilCircle";
+import { Toast, useToast } from "@/components/Toast";
 import { btn } from "@/components/ui";
 import type { RoundItem, SelfCheck, SelfCheckValue } from "@/lib/student/data";
 import type { Concept } from "@/lib/teacher/data";
@@ -43,6 +44,7 @@ export function Review({
   const [saved, setSaved] = useState(!!submission.self_check);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const toast = useToast(2500);
   const ex = examples[exIndex];
   const name = (id: string) => concepts.find((c) => c.id === id)?.name ?? id;
   const complete = CHECKS.every((c) => check[c.key]);
@@ -52,7 +54,10 @@ export function Review({
     start(async () => {
       try {
         const r = await selfCheckAction(roundId, questionId, check as SelfCheck);
-        if (r.ok) setSaved(true);
+        if (r.ok) {
+          setSaved(true);
+          toast.show();
+        }
         else setError(r.message);
       } catch {
         setError("저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.");
@@ -118,7 +123,7 @@ export function Review({
         <h2 className="font-semibold">스스로 점검하기</h2>
         <div className="mt-3 space-y-3">
           {CHECKS.map((c) => (
-            <fieldset key={c.key} disabled={saved}>
+            <fieldset key={c.key}>
               <legend className="mb-1.5 text-sm text-zinc-800">{c.text}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {CHOICES.map((o) => {
@@ -128,7 +133,7 @@ export function Review({
                       key={o.v}
                       className={`cursor-pointer rounded-lg border py-2 text-center text-sm ${
                         on ? "border-amber-500 bg-amber-500 font-semibold text-white" : "border-zinc-300 bg-white"
-                      } ${saved ? "cursor-default" : ""}`}
+                      }`}
                     >
                       <input
                         type="radio"
@@ -151,12 +156,18 @@ export function Review({
             {error}
           </p>
         )}
-        {!saved && (
-          <button type="button" onClick={saveCheck} disabled={!complete || pending} className={`${btn.secondary} mt-3 w-full`}>
-            {pending ? "저장하는 중…" : complete ? "점검 저장" : "세 항목을 모두 골라 주세요"}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={saveCheck}
+          disabled={!complete || pending}
+          className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-violet-200 px-3 py-2 font-semibold text-violet-900 hover:bg-violet-300 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pending ? "저장하는 중…" : complete ? "점검 저장" : "세 항목을 모두 골라 주세요"}
+        </button>
+        {saved && <p className="mt-1.5 text-center text-xs text-zinc-500">바꾸고 싶으면 다시 골라 저장해도 돼요.</p>}
       </section>
+
+      <Toast visible={toast.visible} message="✓ 저장했어요" />
 
       <div className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-white/95 px-4 py-3">
         {saved ? (
