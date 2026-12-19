@@ -115,7 +115,7 @@ describe("문항 은행 (교사)", () => {
     expect(q).toMatchObject({ ready: true, prompt: "질문" });
   });
 
-  it("의상 색 문항은 색 5개와 조형 원리만, 예시 근거 위치는 없어도 된다", async () => {
+  it("의상 색 문항은 색 5개, 개념은 조형 요소·원리 모두, 예시 근거 위치는 없어도 된다", async () => {
     const id = await asTeacher((tx) => teacher.createQuestion(tx, "color"));
     expect((await asTeacher((tx) => teacher.getQuestion(tx, id)))!.scene).toEqual(teacher.DEFAULT_SCENE);
     const save = (scene: { colors: string[] }, concept = "emphasis") =>
@@ -132,7 +132,8 @@ describe("문항 은행 (교사)", () => {
       );
     expect(await save({ colors: BLUE5.slice(0, 4) })).toBe("invalid_scene");
     expect(await save({ colors: [...BLUE5.slice(0, 4), "blue"] })).toBe("invalid_scene");
-    expect(await save({ colors: BLUE5 }, "color")).toBe("example_invalid_concepts:1");
+    expect(await save({ colors: BLUE5 }, "nope")).toBe("example_invalid_concepts:1");
+    expect(await save({ colors: BLUE5 }, "color")).toBe("(no error)");
     expect(await save({ colors: YELLOW_MID })).toBe("(no error)");
   });
 
@@ -289,7 +290,7 @@ describe("연습 판", () => {
     expect(await send({ stageState: { final: BLUE5, candidates: [] } })).toBe("invalid_stage_state");
   });
 
-  it("의상 색 문항은 최종 선택한 색과 후보(3개까지)를 함께 저장하고, 조형 원리만 고를 수 있다", async () => {
+  it("의상 색 문항은 최종 선택한 색과 후보(3개까지)를 함께 저장하고, 조형 요소도 고를 수 있다", async () => {
     await colorQuestion();
     await asStudent((tx) => student.enter(tx, "10301", "김민지"));
     const s = await asStudent((tx) => student.startRound(tx, "10301", "김민지"));
@@ -303,8 +304,8 @@ describe("연습 판", () => {
     expect(await send({ stageState: { final: YELLOW_MID, candidates: [BLUE5, BLUE5, BLUE5, BLUE5] } })).toBe(
       "invalid_stage_state",
     );
-    expect(await send({ conceptIds: ["color"] })).toBe("invalid_concepts");
-    expect(await send({})).toBe("(no error)");
+    expect(await send({ conceptIds: ["nope"] })).toBe("invalid_concepts");
+    expect(await send({ conceptIds: ["color", "emphasis"] })).toBe("(no error)");
 
     const loaded = await asStudent((tx) => student.load(tx, "10301", "김민지"));
     expect(loaded.round!.items[0].answer!.stage_state).toEqual({ final: YELLOW_MID, candidates: [YELLOW_MID] });
@@ -376,5 +377,105 @@ describe("문항 사진 저장", () => {
       tx.query<{ data: Uint8Array }>("select data from question_images where path = $1", [path]),
     );
     expect(Buffer.from(row.data)).toEqual(bytes);
+  });
+});
+
+describe("사진·영상 문항 (GIF·MP4·유튜브)", () => {
+  async function mediaQuestion(media: teacher.Media | null) {
+    const id = await asTeacher((tx) => teacher.createQuestion(tx, "photo", IMG));
+    const err = await errorOf(
+      asTeacher((tx) =>
+        teacher.saveQuestion(tx, id, {
+          category: "daily",
+          prompt: "자료를 보고 답하세요",
+          imagePath: IMG,
+          scene: null,
+          media,
+          examples: [{ concept_ids: ["rhythm"], marks: [{ x: 0.3, y: 0.4 }], explanation: "반복이 리듬을 만든다." }],
+        }),
+      ),
+    );
+    return { id, err };
+  }
+
+  it("유튜브는 영상 id와 시작·끝 시간을 확인해 저장한다", async () => {
+    expect((await mediaQuestion({ kind: "youtube", id: "short", start: null, end: null })).err).toBe("invalid_media");
+    expect((await mediaQuestion({ kind: "youtube", id: "dQw4w9WgXcQ", start: 90, end: 80 })).err).toBe("invalid_media");
+    const { id, err } = await mediaQuestion({ kind: "youtube", id: "dQw4w9WgXcQ", start: 80, end: 105 });
+    expect(err).toBe("(no error)");
+    expect((await asTeacher((tx) => teacher.getQuestion(tx, id)))!.media).toEqual({
+      kind: "youtube",
+      id: "dQw4w9WgXcQ",
+      start: 80,
+      end: 105,
+    });
+  });
+
+  it("GIF·MP4는 내가 올린 파일 경로만 쓸 수 있다", async () => {
+    const gif = `${A}/11111111-2222-4333-8444-666666666666.gif`;
+    expect((await mediaQuestion({ kind: "gif", path: gif })).err).toBe("(no error)");
+    expect((await mediaQuestion({ kind: "mp4", path: gif })).err).toBe("invalid_media");
+    expect((await mediaQuestion({ kind: "mp4", path: `${B}/11111111-2222-4333-8444-666666666666.mp4` })).err).toBe(
+      "invalid_media",
+    );
+    // 대표 장면에 GIF·MP4를 쓰면 안 된다(근거 표시는 정지 사진 위)
+    const id = await asTeacher((tx) => teacher.createQuestion(tx, "photo", IMG));
+    const err = await errorOf(
+      asTeacher((tx) =>
+        teacher.saveQuestion(tx, id, {
+          category: "art",
+          prompt: "질문",
+          imagePath: gif,
+          scene: null,
+          examples: [{ concept_ids: ["color"], marks: [{ x: 0.5, y: 0.5 }], explanation: "설명" }],
+        }),
+      ),
+    );
+    expect(err).toBe("invalid_image_path");
+  });
+
+  it("학생은 자료를 받고, 답에는 그때 본 자료가 남는다", async () => {
+    const yt: teacher.Media = { kind: "youtube", id: "dQw4w9WgXcQ", start: 10, end: null };
+    const { id } = await mediaQuestion(yt);
+    await asStudent((tx) => student.enter(tx, "10302", "이서준"));
+    const s = await asStudent((tx) => student.startRound(tx, "10302", "이서준"));
+    const item = s.round!.items[0];
+    expect(item.question).toMatchObject({ type: "photo", image_path: IMG, media: yt });
+    await asStudent((tx) =>
+      student.submit(tx, "10302", "이서준", {
+        roundId: s.round!.id,
+        questionId: id,
+        conceptIds: ["rhythm"],
+        marks: [{ x: 0.5, y: 0.5 }],
+        stageState: null,
+        effectText: "반복되어 리듬감이 있다.",
+      }),
+    );
+    // 교사가 자료를 바꿔도 학생 답에는 그때 본 자료가 남는다
+    await asTeacher((tx) =>
+      teacher.saveQuestion(tx, id, {
+        category: "daily",
+        prompt: "자료를 보고 답하세요",
+        imagePath: IMG,
+        scene: null,
+        media: null,
+        examples: [{ concept_ids: ["rhythm"], marks: [{ x: 0.3, y: 0.4 }], explanation: "설명" }],
+      }),
+    );
+    const st = (await asTeacher((tx) => teacher.listStudents(tx))).find((x) => x.student_no === "10302")!;
+    const [answer] = await asTeacher((tx) => teacher.listAnswers(tx, st.id));
+    expect(answer.snapshot.media).toEqual(yt);
+  });
+
+  it("문항 파일 저장소는 GIF·MP4를 받고 다른 종류는 거절한다", async () => {
+    const put = (path: string, type: string) =>
+      errorOf(
+        asTeacher((tx) =>
+          tx.query("insert into question_images (path, content_type, data) values ($1, $2, $3)", [path, type, Buffer.from([1, 2, 3])]),
+        ),
+      );
+    expect(await put(`${A}/11111111-2222-4333-8444-777777777777.gif`, "image/gif")).toBe("(no error)");
+    expect(await put(`${A}/11111111-2222-4333-8444-888888888888.mp4`, "video/mp4")).toBe("(no error)");
+    expect(await put(`${A}/11111111-2222-4333-8444-999999999999.mov`, "video/quicktime")).not.toBe("(no error)");
   });
 });

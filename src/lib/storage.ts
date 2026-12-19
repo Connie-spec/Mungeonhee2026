@@ -6,16 +6,20 @@ import { randomUUID } from "node:crypto";
 import { appMode } from "./config";
 import { getDatabase } from "./db";
 
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 브라우저에서 줄인 뒤의 크기 한도
+// 사진은 브라우저에서 줄인 뒤의 크기, GIF·MP4는 원본 그대로의 크기 한도.
+// 배포 서버가 한 번에 주고받을 수 있는 크기(약 4.5MB)보다 작아야 한다.
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 export const IMAGE_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "image/gif": "gif",
+  "video/mp4": "mp4",
 };
 
 /** 저장 경로(교사 id/파일 이름)가 올바른 모양인지 */
 export function isSafeImagePath(path: string) {
-  return /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(path);
+  return /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4)$/.test(path);
 }
 
 export async function saveImage(teacherId: string, bytes: Uint8Array, contentType: string): Promise<string> {

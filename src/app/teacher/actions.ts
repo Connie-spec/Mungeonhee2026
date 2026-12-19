@@ -17,7 +17,8 @@ import { appMode, teacherPassword } from "@/lib/config";
 import { getDatabase, type Tx } from "@/lib/db";
 import { dbErrorCode } from "@/lib/db/types";
 import { messageFor } from "@/lib/labels";
-import { imageUrl, saveImage } from "@/lib/storage";
+import { imageUrl, isSafeImagePath, saveImage } from "@/lib/storage";
+import { youtubeThumbnailUrls } from "@/lib/youtube";
 import * as data from "@/lib/teacher/data";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
@@ -89,14 +90,24 @@ export async function createQuestionAction(type: data.QuestionType) {
   redirect(`/teacher/questions/${id}`);
 }
 
-/** 사진 여러 장 한꺼번에: 사진 한 장마다 사진 문항 초안(작성 중)을 하나씩 만든다 */
+/**
+ * 여러 장 한꺼번에: 파일 하나마다 사진·영상 문항 초안(작성 중)을 하나씩 만든다.
+ * file 은 대표 장면 사진. GIF·MP4는 먼저 uploadImageAction 으로 올리고 그 경로를 media 로 함께 보낸다.
+ */
 export async function createPhotoDraftAction(form: FormData): Promise<ActionResult> {
   const uid = await requireTeacher();
   const file = form.get("file");
   if (!(file instanceof File)) return { ok: false, message: "사진을 골라 주세요." };
+  const mediaPath = String(form.get("mediaPath") ?? "");
+  const kind = mediaPath.split(".").pop();
+  const media: data.Media | null =
+    mediaPath && isSafeImagePath(mediaPath) && (kind === "gif" || kind === "mp4") && mediaPath.startsWith(uid + "/")
+      ? { kind, path: mediaPath }
+      : null;
+  if (mediaPath && !media) return { ok: false, message: messageFor("invalid_media") };
   const r = await attempt(async () => {
     const path = await saveImage(uid, new Uint8Array(await file.arrayBuffer()), file.type);
-    await asTeacher((tx) => data.createQuestion(tx, "photo", path));
+    await asTeacher((tx) => data.createQuestion(tx, "photo", path, media));
   });
   revalidatePath("/teacher");
   return r;
@@ -107,8 +118,18 @@ export type SaveQuestionInput = {
   prompt: string;
   imagePath: string | null;
   scene: { colors: string[] } | null;
+  media: data.Media | null;
   examples: data.Example[];
 };
+
+function cleanMedia(m: unknown): data.Media | null {
+  if (!m || typeof m !== "object") return null;
+  const v = m as Record<string, unknown>;
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? Math.floor(x) : null);
+  if (v.kind === "gif" || v.kind === "mp4") return { kind: v.kind, path: String(v.path ?? "") };
+  if (v.kind === "youtube") return { kind: "youtube", id: String(v.id ?? ""), start: num(v.start), end: num(v.end) };
+  return null;
+}
 
 export async function saveQuestionAction(questionId: string, input: SaveQuestionInput): Promise<ActionResult> {
   assertUuid(questionId);
@@ -118,6 +139,7 @@ export async function saveQuestionAction(questionId: string, input: SaveQuestion
     prompt: String(input.prompt ?? "").slice(0, 500),
     imagePath: input.imagePath ? String(input.imagePath) : null,
     scene: input.scene && Array.isArray(input.scene.colors) ? { colors: input.scene.colors.slice(0, 5).map(String) } : null,
+    media: cleanMedia(input.media),
     examples: (Array.isArray(input.examples) ? input.examples : []).slice(0, 10).map((e) => ({
       concept_ids: Array.isArray(e.concept_ids) ? e.concept_ids.map(String).slice(0, 10) : [],
       marks: Array.isArray(e.marks) ? e.marks.slice(0, 30).map((m) => ({ x: Number(m.x), y: Number(m.y) })) : [],
@@ -158,4 +180,26 @@ export async function uploadImageAction(
   } catch (e) {
     return { ok: false, message: messageFor(dbErrorCode(e)) };
   }
+}
+
+/** 유튜브 미리보기 그림을 가져와 대표 장면 사진으로 저장한다 */
+export async function youtubeThumbnailAction(
+  videoId: string,
+): Promise<{ ok: true; path: string; url: string } | { ok: false; message: string }> {
+  const uid = await requireTeacher();
+  if (typeof videoId !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return { ok: false, message: messageFor("youtube_invalid") };
+  for (const url of youtubeThumbnailUrls(videoId)) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const type = res.headers.get("content-type") ?? "";
+      if (!res.ok || !type.startsWith("image/jpeg")) continue;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.byteLength < 2000) continue; // 그림이 없을 때 오는 작은 회색 그림
+      const path = await saveImage(uid, bytes, "image/jpeg");
+      return { ok: true, path, url: imageUrl(path)! };
+    } catch {
+      // 다음 크기로
+    }
+  }
+  return { ok: false, message: messageFor("youtube_thumbnail_failed") };
 }

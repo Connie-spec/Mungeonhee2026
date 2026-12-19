@@ -1,20 +1,20 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { ColorPalette } from "@/components/ColorPalette";
 import { ConceptPicker } from "@/components/ConceptPicker";
 import { MarkCanvas } from "@/components/MarkCanvas";
 import { Stage } from "@/components/Stage";
 import { btn, card, input } from "@/components/ui";
-import { CATEGORY_LABEL, colorName } from "@/lib/labels";
-import { MAX_ORIGINAL_BYTES, resizeImage } from "@/lib/resize-image";
-import type { Category, Concept, Example, QuestionType } from "@/lib/teacher/data";
-import { deleteQuestionAction, saveQuestionAction, setHiddenAction, uploadImageAction } from "../../actions";
+import { CATEGORY_LABEL, MEDIA_LABEL, colorName } from "@/lib/labels";
+import type { Category, Concept, Example, Media, QuestionType } from "@/lib/teacher/data";
+import { deleteQuestionAction, saveQuestionAction, setHiddenAction } from "../../actions";
+import { MediaSection, type Source } from "./MediaSection";
 
 const DEFAULT_PROMPT = {
   art: "작품에서 조형 요소와 원리를 찾아 근거가 보이는 곳에 표시하고, 그 효과를 한 문장으로 써 보세요.",
   daily: "장면에서 조형 요소와 원리를 찾아 근거가 보이는 곳에 표시하고, 그 효과를 한 문장으로 써 보세요.",
-  color: "인물의 의상 색을 바꾸어 보고, 바꾸기 전과 비교해 달라진 조형 원리와 그 효과를 설명해 보세요.",
+  color: "인물의 의상 색을 바꾸어 보고, 바꾸기 전과 비교해 달라진 조형 요소와 원리, 그 효과를 설명해 보세요.",
 };
 
 const emptyExample = (): Example => ({ concept_ids: [], marks: [], explanation: "" });
@@ -40,6 +40,7 @@ export function QuestionEditor({
     imagePath: string | null;
     imageUrl: string | null;
     colors: string[];
+    media: Media | null;
     examples: Example[];
   };
 }) {
@@ -47,6 +48,8 @@ export function QuestionEditor({
   const [category, setCategory] = useState<Category>(initial.category);
   const [prompt, setPrompt] = useState(initial.prompt);
   const [image, setImage] = useState({ path: initial.imagePath, url: initial.imageUrl });
+  const [source, setSource] = useState<Source>(initial.media?.kind ?? "photo");
+  const [media, setMedia] = useState<Media | null>(initial.media);
   const [colors, setColors] = useState(initial.colors);
   const [figure, setFigure] = useState<number | null>(null);
   const [examples, setExamples] = useState<Example[]>(initial.examples.length ? initial.examples : [emptyExample()]);
@@ -54,40 +57,29 @@ export function QuestionEditor({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, startSave] = useTransition();
   const [busy, startBusy] = useTransition();
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const updateExample = (i: number, patch: Partial<Example>) =>
     setExamples((list) => list.map((e, j) => (j === i ? { ...e, ...patch } : e)));
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
-    setNotice(null);
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      return setNotice({ ok: false, text: "JPG, PNG, WEBP 사진만 올릴 수 있습니다." });
-    }
-    if (file.size > MAX_ORIGINAL_BYTES) {
-      return setNotice({ ok: false, text: "10MB 이하의 사진을 골라 주세요." });
-    }
+  /** 대표 장면을 바꾸기 전 확인: 예시 답변의 근거 표시가 지워진다 */
+  function confirmStillChange() {
     const hasMarks = examples.some((e) => e.marks.length > 0);
-    if (image.path && hasMarks && !confirm("사진을 바꾸면 예시 답변의 근거 표시가 지워집니다. 바꿀까요?")) return;
+    return !image.path || !hasMarks || confirm("대표 장면(사진)을 바꾸면 예시 답변의 근거 표시가 지워집니다. 바꿀까요?");
+  }
 
-    setUploading(true);
-    try {
-      const form = new FormData();
-      form.append("file", new File([await resizeImage(file)], "photo.jpg", { type: "image/jpeg" }));
-      const r = await uploadImageAction(form);
-      if (!r.ok) return setNotice({ ok: false, text: r.message });
-      setImage({ path: r.path, url: r.url });
-      setExamples((list) => list.map((e) => ({ ...e, marks: [] })));
-    } catch {
-      setNotice({ ok: false, text: "사진을 읽지 못했습니다. 다른 사진을 골라 주세요." });
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
+  function changeStill(next: { path: string | null; url: string | null }) {
+    setImage(next);
+    setExamples((list) => list.map((e) => ({ ...e, marks: [] })));
   }
 
   function save() {
+    if (photo && source !== "photo" && media?.kind !== source) {
+      setNotice({
+        ok: false,
+        text: source === "youtube" ? "유튜브 링크를 넣어 주세요." : `${MEDIA_LABEL[source]} 파일을 올려 주세요.`,
+      });
+      return;
+    }
     startSave(async () => {
       setNotice(null);
       const r = await saveQuestionAction(questionId, {
@@ -95,6 +87,7 @@ export function QuestionEditor({
         prompt,
         imagePath: photo ? image.path : null,
         scene: photo ? null : { colors },
+        media: photo && source !== "photo" ? media : null,
         examples: photo ? examples : examples.map((e) => ({ ...e, marks: [] })),
       });
       setNotice(
@@ -150,25 +143,18 @@ export function QuestionEditor({
             </div>
           </section>
 
-          <section className={card}>
-            <h2 className="font-semibold">사진</h2>
-            <p className="mt-1 text-sm text-zinc-500">JPG, PNG, WEBP · 10MB 이하. 큰 사진은 자동으로 줄여서 올립니다.</p>
-            {image.url && (
-              // eslint-disable-next-line @next/next/no-img-element -- 업로드한 사진 미리보기
-              <img src={image.url} alt="문항 사진" className="mt-3 max-h-80 rounded-lg border border-zinc-200" />
-            )}
-            <label className={`${btn.secondary} mt-3 cursor-pointer`}>
-              {uploading ? "올리는 중…" : image.url ? "사진 바꾸기" : "사진 올리기"}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                disabled={uploading}
-                onChange={(e) => onFile(e.target.files?.[0])}
-              />
-            </label>
-          </section>
+          <MediaSection
+            source={source}
+            onSource={setSource}
+            media={media}
+            onMedia={setMedia}
+            still={image}
+            onStill={changeStill}
+            confirmChange={confirmStillChange}
+            busy={uploading}
+            onBusy={setUploading}
+            onError={(text) => setNotice(text ? { ok: false, text } : null)}
+          />
         </>
       ) : (
         <section className={card}>
@@ -240,19 +226,21 @@ export function QuestionEditor({
             </div>
             <div>
               <p className="mb-1 text-sm font-medium">
-                개념 {!photo && <span className="font-normal text-zinc-500">(의상 색 문항은 조형 원리만)</span>}
+                개념 <span className="font-normal text-zinc-500">(조형 요소·원리)</span>
               </p>
               <ConceptPicker
                 concepts={concepts}
                 selected={ex.concept_ids}
-                principlesOnly={!photo}
                 onChange={(ids) => updateExample(i, { concept_ids: ids })}
               />
             </div>
             {photo && (
               <div>
                 <p className="mb-1 text-sm font-medium">
-                  근거 위치 <span className="font-normal text-zinc-500">사진을 눌러 표시, 번호를 눌러 지우기</span>
+                  근거 위치{" "}
+                  <span className="font-normal text-zinc-500">
+                    {source === "photo" ? "사진" : "대표 장면"}을 눌러 표시, 동그라미를 눌러 지우기
+                  </span>
                 </p>
                 {image.url ? (
                   <MarkCanvas
@@ -262,7 +250,7 @@ export function QuestionEditor({
                     onChange={(marks) => updateExample(i, { marks })}
                   />
                 ) : (
-                  <p className="rounded-lg bg-zinc-50 p-4 text-center text-sm text-zinc-500">사진을 먼저 올려 주세요.</p>
+                  <p className="rounded-lg bg-zinc-50 p-4 text-center text-sm text-zinc-500">{source === "photo" ? "사진" : "대표 장면"}을 먼저 정해 주세요.</p>
                 )}
               </div>
             )}

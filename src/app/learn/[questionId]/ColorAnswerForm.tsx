@@ -28,7 +28,7 @@ type Field = "final" | "concepts" | "marks" | "effect";
 
 const MISSING: Record<Field, string> = {
   final: "후보를 저장하고 비교한 뒤 '최종 선택'을 눌러 주세요.",
-  concepts: "조형 원리를 하나 이상 골라 주세요.",
+  concepts: "조형 요소나 원리를 하나 이상 골라 주세요.",
   marks: "최종 그림에서 근거가 보이는 곳을 하나 이상 눌러 표시해 주세요.",
   effect: "효과를 한 문장으로 써 주세요.",
 };
@@ -258,10 +258,9 @@ export function ColorAnswerForm({
         )}
       </Step>
 
-      <Step no={3} title="달라진 조형 원리를 골라 보세요" error={errors.concepts}>
+      <Step no={3} title="달라진 조형 요소와 원리를 골라 보세요" error={errors.concepts}>
         <StudentConceptPicker
           concepts={concepts}
-          principlesOnly
           selected={draft.conceptIds}
           onChange={(ids) => update({ conceptIds: ids })}
         />

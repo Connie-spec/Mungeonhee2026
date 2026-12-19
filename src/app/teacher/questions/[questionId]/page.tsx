@@ -58,6 +58,7 @@ async function Content({ params }: Props) {
             imagePath: q.image_path,
             imageUrl: imageUrl(q.image_path),
             colors: q.scene?.colors ?? data.DEFAULT_SCENE.colors,
+            media: q.media,
             examples: q.examples,
           }}
         />

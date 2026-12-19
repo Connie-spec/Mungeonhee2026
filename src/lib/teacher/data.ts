@@ -1,8 +1,8 @@
 // 교사 화면이 쓰는 읽기·쓰기. 모두 교사 권한의 트랜잭션(tx) 안에서 실행되어 접근 규칙을 따른다.
 import type { Tx } from "../db/types";
-import type { Example, Mark, QuestionView, SelfCheck, StageState } from "../student/data";
+import type { Example, Mark, Media, QuestionView, SelfCheck, StageState } from "../student/data";
 
-export type { Example, Mark };
+export type { Example, Mark, Media };
 
 export type Concept = {
   id: string;
@@ -23,6 +23,7 @@ export type BankQuestion = {
   prompt: string;
   image_path: string | null;
   scene: { colors: string[] } | null;
+  media: Media | null;
   examples: Example[];
   ready: boolean;
   hidden: boolean;
@@ -62,7 +63,7 @@ export async function listConcepts(tx: Tx) {
 }
 
 const QUESTION_SELECT = `
-  select q.id, q.no, q.type, q.category, q.prompt, q.image_path, q.scene, q.examples, q.ready, q.hidden,
+  select q.id, q.no, q.type, q.category, q.prompt, q.image_path, q.scene, q.media, q.examples, q.ready, q.hidden,
     (select count(*)::int from answers a where a.question_id = q.id) as answer_count
   from bank_questions q`;
 
@@ -75,16 +76,22 @@ export async function getQuestion(tx: Tx, id: string) {
   return q ?? null;
 }
 
-/** 새 문항(작성 중). 사진 문항은 사진을 함께 넣을 수 있다 */
-export async function createQuestion(tx: Tx, type: QuestionType, imagePath: string | null = null) {
+/** 새 문항(작성 중). 사진·영상 문항은 대표 장면 사진과 자료(GIF·MP4)를 함께 넣을 수 있다 */
+export async function createQuestion(
+  tx: Tx,
+  type: QuestionType,
+  imagePath: string | null = null,
+  media: Media | null = null,
+) {
   const [r] = await tx.query<{ id: string }>(
-    `insert into bank_questions (type, category, image_path, scene)
-     values ($1, $2, $3, $4::text::jsonb) returning id`,
+    `insert into bank_questions (type, category, image_path, scene, media)
+     values ($1, $2, $3, $4::text::jsonb, $5::text::jsonb) returning id`,
     [
       type,
       type === "photo" ? "art" : null,
       type === "photo" ? imagePath : null,
       type === "color" ? JSON.stringify(DEFAULT_SCENE) : null,
+      type === "photo" && media ? JSON.stringify(media) : null,
     ],
   );
   return r.id;
@@ -93,15 +100,23 @@ export async function createQuestion(tx: Tx, type: QuestionType, imagePath: stri
 export async function saveQuestion(
   tx: Tx,
   id: string,
-  input: { category: Category | null; prompt: string; imagePath: string | null; scene: { colors: string[] } | null; examples: Example[] },
+  input: {
+    category: Category | null;
+    prompt: string;
+    imagePath: string | null;
+    scene: { colors: string[] } | null;
+    media?: Media | null;
+    examples: Example[];
+  },
 ) {
-  await tx.query("select save_bank_question($1, $2, $3, $4, $5::text::jsonb, $6::text::jsonb)", [
+  await tx.query("select save_bank_question($1, $2, $3, $4, $5::text::jsonb, $6::text::jsonb, $7::text::jsonb)", [
     id,
     input.category,
     input.prompt,
     input.imagePath,
     input.scene ? JSON.stringify(input.scene) : null,
     JSON.stringify(input.examples),
+    input.media ? JSON.stringify(input.media) : null,
   ]);
 }
 

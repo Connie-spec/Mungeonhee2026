@@ -12,7 +12,14 @@ export type QuestionView = {
   prompt: string;
   image_path: string | null;
   scene: { colors: string[] } | null;
+  /** 사진·영상 문항의 움직이는 자료. 없으면 그냥 사진 문항. 예전 답에는 칸이 없을 수 있다 */
+  media?: Media | null;
 };
+
+/** 사진·영상 문항의 자료. 근거 표시는 늘 대표 장면(image_path) 위에 한다 */
+export type Media =
+  | { kind: "gif" | "mp4"; path: string }
+  | { kind: "youtube"; id: string; start: number | null; end: number | null };
 
 export type StageState = { final: string[]; candidates: string[][] };
 

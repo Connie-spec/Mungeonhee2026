@@ -8,6 +8,7 @@ import { nextItem } from "@/lib/student/data";
 import { loadStudent } from "@/lib/student/session";
 import { listConcepts } from "@/lib/teacher/data";
 import { Loading } from "@/components/Loading";
+import { MediaPlayer } from "@/components/MediaPlayer";
 import { StudentHeader } from "@/components/StudentHeader";
 import { AnswerForm } from "./AnswerForm";
 import { ColorAnswerForm } from "./ColorAnswerForm";
@@ -54,6 +55,12 @@ async function Content({ params }: Props) {
           <span className="text-sm font-medium text-amber-700">{title}</span>
         </div>
         <h1 className="text-lg font-semibold leading-relaxed">{q.prompt}</h1>
+        {q.media && (
+          <section className="space-y-1">
+            <MediaPlayer media={q.media} title="관찰할 자료" />
+            <p className="text-sm text-zinc-500">자료를 충분히 본 뒤, 아래 대표 장면에 근거를 표시하세요.</p>
+          </section>
+        )}
 
         {item.answer ? (
           <Review
@@ -84,6 +91,7 @@ async function Content({ params }: Props) {
             roundId={round.id}
             questionId={questionId}
             imageUrl={imageUrl(q.image_path)!}
+            hasMedia={!!q.media}
             concepts={concepts}
           />
         )}

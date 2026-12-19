@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireTeacher } from "@/lib/auth";
 import { getDatabase } from "@/lib/db";
-import { questionLabel } from "@/lib/labels";
+import { MEDIA_LABEL, questionLabel } from "@/lib/labels";
 import { imageUrl } from "@/lib/storage";
 import { listBank, type BankQuestion } from "@/lib/teacher/data";
 import { Loading } from "@/components/Loading";
@@ -48,7 +48,7 @@ async function Content() {
 
         {bank.length === 0 ? (
           <p className="rounded-xl bg-zinc-50 p-6 text-center text-zinc-500">
-            아직 문항이 없습니다. 위에서 문항을 만들거나 사진을 여러 장 한꺼번에 올려 보세요.
+            아직 문항이 없습니다. 위에서 문항을 만들거나 사진·GIF·MP4를 여러 개 한꺼번에 올려 보세요.
           </p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -75,14 +75,19 @@ function QuestionCard({ q }: { q: BankQuestion }) {
       href={`/teacher/questions/${q.id}`}
       className={`block overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm hover:border-amber-400 ${q.hidden ? "opacity-60" : ""}`}
     >
-      <div className="aspect-[8/5] overflow-hidden bg-zinc-100">
+      <div className="relative aspect-[8/5] overflow-hidden bg-zinc-100">
+        {q.media && (
+          <span className="absolute left-2 top-2 z-10 rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white">
+            ▶ {MEDIA_LABEL[q.media.kind]}
+          </span>
+        )}
         {q.type === "color" ? (
           <Stage colors={q.scene?.colors ?? []} label={`${q.no}번 무대`} />
         ) : q.image_path ? (
           // eslint-disable-next-line @next/next/no-img-element -- 문항 사진 미리보기
           <img src={imageUrl(q.image_path)!} alt={`${q.no}번 사진`} className="h-full w-full object-cover" loading="lazy" />
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-zinc-400">사진 없음</div>
+          <div className="flex h-full items-center justify-center text-sm text-zinc-400">{q.media ? "대표 장면 없음" : "사진 없음"}</div>
         )}
       </div>
       <div className="space-y-1 p-3">

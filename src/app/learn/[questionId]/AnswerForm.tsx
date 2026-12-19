@@ -31,12 +31,15 @@ export function AnswerForm({
   roundId,
   questionId,
   imageUrl,
+  hasMedia = false,
   concepts,
 }: {
   draftKey: string;
   roundId: string;
   questionId: string;
   imageUrl: string;
+  /** 위에 GIF·영상·유튜브 자료가 있으면 근거는 대표 장면에 표시한다 */
+  hasMedia?: boolean;
   concepts: Concept[];
 }) {
   const router = useRouter();
@@ -109,8 +112,10 @@ export function AnswerForm({
         <StudentConceptPicker concepts={concepts} selected={draft.conceptIds} onChange={(ids) => update({ conceptIds: ids })} />
       </Step>
 
-      <Step no={2} title="근거가 보이는 곳을 사진에서 눌러 표시하세요" hint="여러 곳 표시할 수 있어요. 빨간 동그라미를 누르면 지워집니다." error={errors.marks}>
-        <MarkCanvas src={imageUrl} alt="관찰할 사진" variant="circle" marks={draft.marks} onChange={(marks) => update({ marks })} />
+      <Step
+        no={2}
+        title={hasMedia ? "근거가 보이는 곳을 대표 장면에서 눌러 표시하세요" : "근거가 보이는 곳을 사진에서 눌러 표시하세요"} hint="여러 곳 표시할 수 있어요. 빨간 동그라미를 누르면 지워집니다." error={errors.marks}>
+        <MarkCanvas src={imageUrl} alt={hasMedia ? "대표 장면" : "관찰할 사진"} variant="circle" marks={draft.marks} onChange={(marks) => update({ marks })} />
       </Step>
 
       <Step no={3} title="어떤 효과가 나타나는지 한 문장으로 써 보세요" error={errors.effect}>
