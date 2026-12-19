@@ -79,7 +79,7 @@ export async function getQuestion(tx: Tx, id: string) {
 export async function createQuestion(tx: Tx, type: QuestionType, imagePath: string | null = null) {
   const [r] = await tx.query<{ id: string }>(
     `insert into bank_questions (type, category, image_path, scene)
-     values ($1, $2, $3, $4::jsonb) returning id`,
+     values ($1, $2, $3, $4::text::jsonb) returning id`,
     [
       type,
       type === "photo" ? "art" : null,
@@ -95,7 +95,7 @@ export async function saveQuestion(
   id: string,
   input: { category: Category | null; prompt: string; imagePath: string | null; scene: { colors: string[] } | null; examples: Example[] },
 ) {
-  await tx.query("select save_bank_question($1, $2, $3, $4, $5::jsonb, $6::jsonb)", [
+  await tx.query("select save_bank_question($1, $2, $3, $4, $5::text::jsonb, $6::text::jsonb)", [
     id,
     input.category,
     input.prompt,

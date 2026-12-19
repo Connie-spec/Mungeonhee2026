@@ -79,7 +79,7 @@ export async function submit(
   },
 ) {
   const [r] = await tx.query<{ p: { already_submitted: boolean; finished: boolean } }>(
-    "select student_submit($1, $2, $3, $4, $5::text[], $6::jsonb, $7::jsonb, $8) as p",
+    "select student_submit($1, $2, $3, $4, $5::text[], $6::text::jsonb, $7::text::jsonb, $8) as p",
     [
       no,
       name,
