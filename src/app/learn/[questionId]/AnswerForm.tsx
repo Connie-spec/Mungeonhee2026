@@ -12,7 +12,7 @@ type Draft = { conceptIds: string[]; marks: Mark[]; effectText: string };
 type Field = "concepts" | "marks" | "effect";
 
 const MISSING: Record<Field, string> = {
-  concepts: "개념을 하나 이상 골라 주세요.",
+  concepts: "조형 요소나 원리를 하나 이상 골라 주세요.",
   marks: "사진에서 근거가 보이는 곳을 하나 이상 눌러 표시해 주세요.",
   effect: "효과를 한 문장으로 써 주세요.",
 };
@@ -108,7 +108,7 @@ export function AnswerForm({
 
   return (
     <div className="space-y-5">
-      <Step no={1} title="보이는 조형 요소와 원리를 골라 보세요" error={errors.concepts}>
+      <Step no={1} title="보이는 조형 요소나 원리를 골라 보세요" error={errors.concepts}>
         <StudentConceptPicker concepts={concepts} selected={draft.conceptIds} onChange={(ids) => update({ conceptIds: ids })} />
       </Step>
 

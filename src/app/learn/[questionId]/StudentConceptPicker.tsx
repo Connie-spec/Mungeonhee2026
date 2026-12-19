@@ -57,7 +57,7 @@ export function StudentConceptPicker({
         </fieldset>
       ))}
       <p className="text-xs text-zinc-500">
-        {full ? "3개까지 고를 수 있습니다. 바꾸려면 고른 개념을 다시 눌러 빼세요." : "1~3개를 고르세요. 고르면 풀이가 나옵니다."}
+        {full ? "3개까지 고를 수 있습니다. 바꾸려면 고른 개념을 다시 눌러 빼세요." : "요소만, 원리만, 둘 다 골라도 돼요. (1~3개) 고르면 풀이가 나옵니다."}
       </p>
       {chosen.length > 0 && (
         <ul className="space-y-2" aria-live="polite">

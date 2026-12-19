@@ -288,7 +288,7 @@ export function ColorAnswerForm({
         )}
       </Step>
 
-      <Step no={3} title="달라진 조형 요소와 원리를 골라 보세요" error={errors.concepts}>
+      <Step no={3} title="달라진 조형 요소나 원리를 골라 보세요" error={errors.concepts}>
         <StudentConceptPicker
           concepts={concepts}
           selected={draft.conceptIds}

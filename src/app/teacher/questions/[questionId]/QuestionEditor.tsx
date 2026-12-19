@@ -14,9 +14,9 @@ import { ImageSceneEditor, type ImageSceneHandle } from "./ImageSceneEditor";
 import { MediaSection, type Source } from "./MediaSection";
 
 const DEFAULT_PROMPT = {
-  art: "작품에서 조형 요소와 원리를 찾아 근거가 보이는 곳에 표시하고, 그 효과를 한 문장으로 써 보세요.",
-  daily: "장면에서 조형 요소와 원리를 찾아 근거가 보이는 곳에 표시하고, 그 효과를 한 문장으로 써 보세요.",
-  color: "인물의 의상 색을 바꾸어 보고, 바꾸기 전과 비교해 달라진 조형 요소와 원리, 그 효과를 설명해 보세요.",
+  art: "작품에서 조형 요소나 원리를 찾아 근거가 보이는 곳에 표시하고, 그 효과를 한 문장으로 써 보세요.",
+  daily: "장면에서 조형 요소나 원리를 찾아 근거가 보이는 곳에 표시하고, 그 효과를 한 문장으로 써 보세요.",
+  color: "인물의 의상 색을 바꾸어 보고, 바꾸기 전과 비교해 달라진 조형 요소나 원리와 그 효과를 설명해 보세요.",
 };
 
 const emptyExample = (): Example => ({ concept_ids: [], marks: [], explanation: "" });
