@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { leaveAction } from "@/app/learn/actions";
 import { roundProgress, type StudentState } from "@/lib/student/data";
+import { BgmToggle } from "@/components/race/BgmControl";
 
 const CHAR_SRC = { girl: "/characters/girl.png", boy: "/characters/boy.png" } as const;
 
@@ -36,6 +37,7 @@ export function StudentHeader({ state }: { state: StudentState }) {
             <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${pct}%` }} />
           </div>
         </div>
+        <BgmToggle />
         <form action={leaveAction}>
           <button className="shrink-0 text-xs text-zinc-500 hover:underline">나가기</button>
         </form>

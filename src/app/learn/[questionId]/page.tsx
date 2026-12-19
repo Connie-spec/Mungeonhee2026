@@ -11,6 +11,7 @@ import { listConcepts } from "@/lib/teacher/data";
 import { Loading } from "@/components/Loading";
 import { MediaPlayer } from "@/components/MediaPlayer";
 import { StudentHeader } from "@/components/StudentHeader";
+import { RoundIntro } from "@/components/race/RoundIntro";
 import { AnswerForm } from "./AnswerForm";
 import { ColorAnswerForm } from "./ColorAnswerForm";
 import { Review } from "./Review";
@@ -48,6 +49,10 @@ async function Content({ params }: Props) {
   return (
     <>
       <StudentHeader state={state} />
+      {/* 새 판의 첫 문항이면 출발 장면 (판마다 한 번) */}
+      {!round.finished && round.items.every((i) => !i.answer) && state.student.character && (
+        <RoundIntro roundId={round.id} character={state.student.character} />
+      )}
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-4">
         <div className="flex items-center justify-between gap-2">
           <Link href="/learn" className="text-sm text-zinc-500 hover:underline">

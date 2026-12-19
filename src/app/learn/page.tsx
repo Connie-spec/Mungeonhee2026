@@ -10,6 +10,7 @@ import { btn } from "@/components/ui";
 import { CharacterPicker } from "./CharacterPicker";
 import { StartRoundButton } from "./StartRoundButton";
 import { StartSound } from "./StartSound";
+import { FinishCelebration } from "@/components/race/FinishCelebration";
 
 // 학습 목표 두 문장 (PRD 1절 그대로)
 const GOALS = [
@@ -51,6 +52,15 @@ async function Content() {
     <>
       <StartSound />
       <StudentHeader state={state} />
+      {/* 판을 완주했으면 골인 장면 (판마다 한 번) */}
+      {round?.finished && (
+        <FinishCelebration
+          roundId={round.id}
+          character={state.student.character ?? "boy"}
+          goals={GOALS}
+          again={<StartRoundButton label="한 번 더!" />}
+        />
+      )}
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 p-4">
         {round?.finished && (
           <section className="rounded-2xl bg-gradient-to-br from-amber-100 to-pink-100 p-6 text-center" role="status">
