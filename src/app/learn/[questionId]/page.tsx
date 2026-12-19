@@ -80,7 +80,8 @@ async function Content({ params }: Props) {
             concepts={concepts}
             submission={item.answer}
             examples={item.examples}
-            nextHref={next ? `/learn/${next.question_id}` : "/learn"}
+            // 마지막 문항이면 완주 장면을 보러 간다 (방금 완주했을 때만 장면이 나오게 표시를 붙인다)
+            nextHref={next ? `/learn/${next.question_id}` : round.finished ? "/learn?finish=1" : "/learn"}
             nextLabel={next ? "다음 문항" : round.finished ? "완주 화면으로" : "처음 화면으로"}
           />
         ) : q.type === "color" ? (

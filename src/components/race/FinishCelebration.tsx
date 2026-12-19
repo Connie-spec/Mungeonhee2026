@@ -3,6 +3,7 @@
 //  1) 경주 영상 뒷부분(골인 지점 통과)이 나오며, 학습 목표가 적힌 현수막이 골인 지점 위로 내려온다
 //  2) 골인하면 '완주!'가 찍히고 잠깐 머문다
 //  3) "한 번 더 학습하시겠습니까?" — [한 번 더!] [그만할래요]
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { RaceOverlay, RaceVideo, SPLIT, type Character } from "./RaceVideo";
 
@@ -23,6 +24,7 @@ export function FinishCelebration({
   /** '한 번 더!' 단추 (새 판을 받는 폼) */
   again: ReactNode;
 }) {
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("hidden");
   const [bannerDown, setBannerDown] = useState(false);
 
@@ -110,7 +112,10 @@ export function FinishCelebration({
               {again}
               <button
                 type="button"
-                onClick={() => setPhase("hidden")}
+                onClick={() => {
+                  setPhase("hidden");
+                  router.replace("/learn", { scroll: false });
+                }}
                 className="rounded-lg border border-zinc-300 bg-white px-8 py-3 text-lg text-zinc-700 hover:bg-zinc-50"
               >
                 그만할래요

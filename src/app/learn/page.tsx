@@ -18,15 +18,20 @@ const GOALS = [
   "화면에서 보이는 근거를 들어 조형 요소와 원리의 효과를 설명할 수 있다.",
 ];
 
-export default function LearnHome() {
+type Props = { searchParams: Promise<{ finish?: string }> };
+
+export default function LearnHome(props: Props) {
   return (
     <Suspense fallback={<Loading />}>
-      <Content />
+      <Content {...props} />
     </Suspense>
   );
 }
 
-async function Content() {
+async function Content({ searchParams }: Props) {
+  // 완주 장면은 마지막 문항에서 '완주 화면으로'를 눌러 막 들어왔을 때만 보여 준다.
+  // (예전에 끝낸 판이 있는 학생이 다시 들어왔을 때, 문제도 안 풀었는데 장면이 뜨지 않게)
+  const justFinished = (await searchParams).finish === "1";
   const loaded = await loadStudent();
   if (!loaded) redirect("/");
   const { state } = loaded;
@@ -53,7 +58,7 @@ async function Content() {
       <StartSound />
       <StudentHeader state={state} />
       {/* 판을 완주했으면 골인 장면 (판마다 한 번) */}
-      {round?.finished && (
+      {round?.finished && justFinished && (
         <FinishCelebration
           roundId={round.id}
           character={state.student.character ?? "boy"}
